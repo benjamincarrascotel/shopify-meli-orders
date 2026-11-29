@@ -14,7 +14,7 @@ order and do not skip ahead.
    [`skills/meli-orders/SKILL.md`](skills/meli-orders/SKILL.md), which connects the store and configures
    the products by interviewing the user.
 
-Tell the user up front what cannot be installed for them: a Mercado Libre account with Mercado Pago balance
+Tell the user up front what cannot be installed for them: a Mercado Libre account with Mercado Pago balance or a saved card
 (the only payment method) and a Shopify store they can approve access to.
 
 ## Using it for a user

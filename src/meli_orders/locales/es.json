@@ -15,7 +15,7 @@
   "result.needs_approval": "espera tu aprobación",
   "result.unconfirmed": "PAGO SIN CONFIRMAR, revisa «Mis compras» antes de volver a correr",
   "result.dry_run": "llegó a la pantalla de pago, no se pagó nada",
-  "approval.summary": "\nA punto de comprar para el pedido {order}:\n  Producto:       {product} × {units}\n  Vendedor:       {seller}\n  Entregar a:     {recipient} · {address}\n  Entrega:        {delivery}\n  Precio:         {items} {currency}\n  Envío:          {shipping} {currency}\n  Total:          {total} {currency}\n  Saldo actual:   {balance} {currency}\n  Saldo después:  {balance_after} {currency}",
+  "approval.summary": "\nA punto de comprar para el pedido {order}:\n  Producto:       {product} × {units}\n  Vendedor:       {seller}\n  Entregar a:     {recipient} · {address}\n  Entrega:        {delivery}\n  Precio:         {items} {currency}\n  Envío:          {shipping} {currency}\n  Total:          {total} {currency}\n  Pago:           {payment}\n  Saldo actual:   {balance} {currency}\n  Saldo después:  {balance_after} {currency}",
   "approval.confirm": "¿Apruebas esta compra? [s/N]",
   "approval.how": "Para aprobar: meli-orders run <tienda> --approve '{order}'  (el código de salida {code} indica una aprobación pendiente)",
   "approval.ask_mode": "De ahora en adelante, para {product}: [1] comprar automáticamente  [2] preguntarme antes de cada compra",
@@ -70,5 +70,11 @@
   "fix.shopify_win32": "Instala la CLI de Shopify. Necesita Node.js: winget install -e --id OpenJS.NodeJS.LTS , y en una terminal nueva: npm install -g @shopify/cli@latest",
   "fix.shopify_linux": "Instala la CLI de Shopify. Necesita Node.js (https://nodejs.org , LTS), y luego: npm install -g @shopify/cli@latest",
   "note.address_corrected": "Dirección corregida para Mercado Libre; antes: {before}",
-  "reason.order_not_open": "El pedido {order} no está abierto, pagado y sin preparar."
+  "reason.order_not_open": "El pedido {order} no está abierto, pagado y sin preparar.",
+  "payment.balance": "Saldo de Mercado Pago",
+  "payment.installments": "{n} cuota(s)",
+  "reason.payment_method_unavailable": "El medio de pago configurado («{method}») no aparece en Mercado Libre. No se pagó nada: elige otro medio.",
+  "reason.installments_unavailable": "Mercado Libre no ofrece {installments} cuota(s) para la tarjeta configurada. No se pagó nada.",
+  "reason.cvv_not_entered": "Mercado Libre pidió el código de seguridad de la tarjeta y nadie lo escribió en la ventana. No se pagó nada.",
+  "reason.payment_method_not_listed": "«{method}» no está entre los medios de pago automatizables de la cuenta."
 }

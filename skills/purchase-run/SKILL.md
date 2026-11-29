@@ -42,14 +42,14 @@ nothing and writes nothing. The output is `{store, results, exit_code}`; act on 
 | 0 | Everything eligible was bought and fulfilled, or there was nothing | Report the results |
 | 20 | A result has `"result": "needs_approval"` | Show its figures and ask; see below |
 | 10 | Some results are `"manual"` | Report each order with its `text`; the order is tagged `mercadolibre-manual` and untouched otherwise |
-| 30 | A result is `"stopped"` (daily cap or balance) | Report its `text`; nothing more is bought until the user acts |
+| 30 | A result is `"stopped"` (daily cap, balance or payment method) | Report its `text`; nothing more is bought until the user acts. For a payment reason see «Payment method» |
 | 1 | An error, or `"unconfirmed"` | See "Unconfirmed payment" |
 
 ### Approval
 
 A purchase waits when it is the first of its product or the product is set to ask every time. Show the user,
 in their language: order, product and units, seller, recipient and address, delivery, price (`items`),
-shipping, total, balance now and balance after. Ask for a yes or no. Only on a yes:
+shipping, total, payment method (`payment`), and balance now and after when paying with it. Ask for a yes or no. Only on a yes:
 
 ```bash
 uv run meli-orders run <store> --approve '<order>' --json
@@ -63,6 +63,19 @@ The approval covers the total they saw. If the total went up, the command asks a
 When a bought result has `"ask_approval_mode": true`, it was the product's first purchase. Ask the user
 whether that product should now be bought automatically or ask before every purchase, and record it:
 `uv run meli-orders product approval <store> <product> auto` or `each`.
+
+### Payment method
+
+Each store pays with one method (`store.json` → `payment`). A run never switches to another method on its
+own. When a result stops with `payment_method_unavailable`, `installments_unavailable`, `cvv_not_entered`
+or `insufficient_balance`:
+
+1. Run `uv run meli-orders store payment <store> --list --json` and propose the other methods it lists
+   (not `not_automated` ones) as alternatives.
+2. Only on the user's choice, save it as in [store-connect](../store-connect/SKILL.md) step 3, asking for the
+   cuotas of a credit card. Then run again.
+
+With a card, before a run tell the user to stay near the window: a security-code request waits for them.
 
 ### Unconfirmed payment
 

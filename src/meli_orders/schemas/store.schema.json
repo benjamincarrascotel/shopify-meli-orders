@@ -29,12 +29,20 @@
       }
     },
     "payment": {
+      "description": "How every purchase of the store is paid. A run never switches to another method on its own.",
       "type": "object",
       "additionalProperties": false,
       "required": ["method"],
       "properties": {
-        "method": { "description": "Only the Mercado Pago balance of the buying account.", "const": "account_money" }
-      }
+        "method": { "description": "account_money: the Mercado Pago balance of the buying account. card: a card saved in that account.", "enum": ["account_money", "card"] },
+        "card": { "description": "The saved card's label as «Elige cómo pagar» lists it (`store payment --list`), e.g. «Visa Débito ****1234».", "type": "string", "minLength": 1 },
+        "kind": { "description": "debit, credit or other, as read from the card's label.", "enum": ["debit", "credit", "other"] },
+        "installments": { "description": "Cuotas for a credit card, chosen by the user; used on every purchase until changed.", "type": "integer", "minimum": 1 }
+      },
+      "allOf": [
+        { "if": { "properties": { "method": { "const": "card" } } }, "then": { "required": ["card", "kind"] } },
+        { "if": { "properties": { "kind": { "const": "credit" } }, "required": ["kind"] }, "then": { "required": ["installments"] } }
+      ]
     },
     "limits": {
       "type": "object",

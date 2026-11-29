@@ -269,3 +269,12 @@ def test_the_same_street_offered_with_and_without_a_sector_is_one_street():
     assert pick_suggestion(seen, "Avenida Las Acacias 450", "Lo Prado") == seen[0]
     assert pick_suggestion(["Avenida Las Acacias 450, Lo Prado", "Calle Las Acacias 450, Lo Prado"], "Las Acacias 450", "Lo Prado") is None
 
+
+def test_payment_options_are_told_apart_by_id_and_label():
+    from meli_orders.meli.checkout import method_kind
+    assert method_kind("account_money", "Dinero disponible") == "account_money"
+    assert method_kind("new_debit_card", "Nueva tarjeta de débito") == "not_automated"
+    assert method_kind("fintoc", "Transferencia con tu banco") == "not_automated"
+    assert method_kind("3141", "Visa Débito ****1234") == "debit"
+    assert method_kind("2718", "Mastercard Crédito ****9876") == "credit"
+    assert method_kind("1618", "Tarjeta Cencosud ****1111") == "other"

@@ -58,5 +58,6 @@ macOS. Tell the user that on Windows or Linux they are the first to try, and go 
 
 Tell the user now, so they have it ready:
 
-- A **Mercado Libre account with Mercado Pago balance**. Purchases are paid only with that balance.
+- A **Mercado Libre account with Mercado Pago balance or a card saved in it**. A new card or a bank transfer
+  cannot be automated.
 - A **Shopify store** where they can approve access for an app.

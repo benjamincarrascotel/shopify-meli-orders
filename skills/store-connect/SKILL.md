@@ -35,8 +35,17 @@ user's default browser on Windows and Linux; say which one before it opens.
    Stop, tell the user it is Mercado Libre's block and not a fault of the setup, and repeat this step
    later. Do not retry in a loop, and never delete `browser-profile/` to "start clean": each new profile
    is a new device to Mercado Libre.
-3. **Payment.** Tell the user: purchases are paid only with the Mercado Pago balance of that account, so it
-   must have funds before a run. A run checks the balance against everything pending and stops if it is short.
+3. **Payment.** Run `uv run meli-orders store payment <store> --list --json`. It opens a checkout and pays
+   nothing. Show the user the methods it lists and ask which one every purchase should use. Only `kind`
+   `account_money`, `debit`, `credit` and `other` can be chosen. `not_automated` (a new card, a bank
+   transfer) needs a person at each purchase. If the card they want is missing, they first save it in their
+   Mercado Libre account, then list again.
+   - Balance: `store payment <store> --balance`. It must have funds before a run, and a run checks it
+     against everything pending.
+   - Card: `store payment <store> --card '<label exactly as listed>'`. For a `credit` card, ask how many
+     cuotas and add `--installments N`. That number is used on every purchase until they change it.
+     Tell them: if Mercado Libre asks for the card's security code, the run waits about 5 minutes for them to
+     type it in the window, and the code is never stored.
 4. **Daily cap.** `uv run meli-orders store limits <store> --daily-cap <amount>` or `--daily-cap none`.
 5. **Verify.** `uv run meli-orders doctor`: the store's `shopify access` and `mercado libre account` pass.
 

@@ -4,6 +4,7 @@
   meli-orders settings language es|en             language the user is addressed in
   meli-orders store add <store> <web address>    authorize the store in its isolated browser
   meli-orders store login <store>                 log in to Mercado Libre in that browser
+  meli-orders store payment <store> --list|--balance|--card ...   how purchases are paid
   meli-orders product list|search|inspect|init|relink|check|approval ...
   meli-orders status <store>                      pending orders and what a run would do
   meli-orders run <store>                         the purchase run
@@ -81,8 +82,34 @@ def cmd_store_limits(args):
     show(config.save_store(store)["limits"])
 
 
+def cmd_store_payment(args):
+    """List the account's payment methods, or choose the one every purchase of the store uses."""
+    if [bool(args.list), bool(args.balance), bool(args.card)].count(True) != 1:
+        raise SystemExit("store payment: give exactly one of --list, --balance, --card")
+    store = config.store(args.store)
+    if args.balance:
+        store["payment"] = {"method": "account_money"}
+        show(config.save_store(store)["payment"])
+        return 0
+    listing = config.products(args.store)[0]["listings"][0]  # any listing reaches the payment options
+    ours = {e["purchase_id"] for e in ledger.entries(args.store) if e.get("purchase_id")}
+    with _browser(args.store) as (page, _):
+        checkout.prepare(page, listing, 1, None, ours)  # the account's default address; nothing is paid
+        methods = checkout.payment_methods(page)
+    if args.list:
+        show(methods)
+        return 0
+    chosen = next((m for m in methods if m["label"] == args.card and m["kind"] in ("debit", "credit", "other")), None)
+    if not chosen:
+        raise Stop("payment_method_not_listed", method=args.card)
+    store["payment"] = {"method": "card", "card": chosen["label"], "kind": chosen["kind"],
+                        **({"installments": args.installments} if chosen["kind"] == "credit" else {})}
+    show(config.save_store(store)["payment"])  # validated: a credit card without --installments is refused
+    return 0
+
+
 def cmd_store_list(args):
-    show([{k: s[k] for k in ("slug", "name", "shopify", "meli", "limits")} for s in map(config.store, config.stores())])
+    show([{k: s[k] for k in ("slug", "name", "shopify", "meli", "payment", "limits")} for s in map(config.store, config.stores())])
 
 
 def cmd_product_list(args):
@@ -318,6 +345,11 @@ def build():
             (("--site",), {"default": "MLC", "choices": sorted(SITES), "help": "Mercado Libre site (default MLC, Chile)"}))
     command(stores, "login", cmd_store_login, store)
     command(stores, "limits", cmd_store_limits, store, (("--daily-cap",), {"required": True, "help": "amount per day, or 'none'"}))
+    command(stores, "payment", cmd_store_payment, store,
+            (("--list",), {"action": "store_true", "help": "show the account's payment methods; pays nothing"}),
+            (("--balance",), {"action": "store_true", "help": "pay with the Mercado Pago balance"}),
+            (("--card",), {"help": "pay with this saved card, its label exactly as --list shows it"}),
+            (("--installments",), {"type": int, "help": "cuotas, required for a credit card"}))
 
     products = commands.add_parser("product", help="configure what is bought").add_subparsers(dest="action", required=True)
     key = (("key",), {"help": "product name, as chosen in `product init`"})

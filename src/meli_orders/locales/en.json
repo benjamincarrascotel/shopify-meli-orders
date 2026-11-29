@@ -15,7 +15,7 @@
   "result.needs_approval": "waiting for your approval",
   "result.unconfirmed": "PAYMENT NOT CONFIRMED, check «Mis compras» before running again",
   "result.dry_run": "reached the payment screen, nothing paid",
-  "approval.summary": "\nAbout to buy for order {order}:\n  Product:        {product} × {units}\n  Seller:         {seller}\n  Deliver to:     {recipient} · {address}\n  Delivery:       {delivery}\n  Price:          {items} {currency}\n  Shipping:       {shipping} {currency}\n  Total:          {total} {currency}\n  Balance now:    {balance} {currency}\n  Balance after:  {balance_after} {currency}",
+  "approval.summary": "\nAbout to buy for order {order}:\n  Product:        {product} × {units}\n  Seller:         {seller}\n  Deliver to:     {recipient} · {address}\n  Delivery:       {delivery}\n  Price:          {items} {currency}\n  Shipping:       {shipping} {currency}\n  Total:          {total} {currency}\n  Payment:        {payment}\n  Balance now:    {balance} {currency}\n  Balance after:  {balance_after} {currency}",
   "approval.confirm": "Approve this purchase? [y/N]",
   "approval.how": "To approve: meli-orders run <store> --approve '{order}'  (exit code {code} means an approval is pending)",
   "approval.ask_mode": "From now on, for {product}: [1] buy automatically  [2] ask me before every purchase",
@@ -70,5 +70,11 @@
   "fix.shopify_win32": "Install the Shopify CLI. It needs Node.js: winget install -e --id OpenJS.NodeJS.LTS , then in a new terminal: npm install -g @shopify/cli@latest",
   "fix.shopify_linux": "Install the Shopify CLI. It needs Node.js (https://nodejs.org , LTS), then: npm install -g @shopify/cli@latest",
   "note.address_corrected": "Address corrected for Mercado Libre; before: {before}",
-  "reason.order_not_open": "Order {order} is not open, paid and unfulfilled."
+  "reason.order_not_open": "Order {order} is not open, paid and unfulfilled.",
+  "payment.balance": "Mercado Pago balance",
+  "payment.installments": "{n} installment(s)",
+  "reason.payment_method_unavailable": "The configured payment method («{method}») is not offered by Mercado Libre. Nothing was paid: choose another method.",
+  "reason.installments_unavailable": "Mercado Libre does not offer {installments} installment(s) for the configured card. Nothing was paid.",
+  "reason.cvv_not_entered": "Mercado Libre asked for the card's security code and nobody typed it in the window. Nothing was paid.",
+  "reason.payment_method_not_listed": "«{method}» is not among the account's payment methods that can be automated."
 }

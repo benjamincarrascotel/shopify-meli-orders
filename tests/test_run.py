@@ -7,7 +7,7 @@ from conftest import PRODUCT, order
 from meli_orders import browser, config, geocode, ledger, run as run_module, shopify
 from meli_orders.meli import checkout, session
 from meli_orders.meli.checkout import Review
-from meli_orders.orders import ListingProblem, OrderProblem, TAG_CHECK, TAG_MANUAL, TAG_PURCHASED
+from meli_orders.orders import ListingProblem, OrderProblem, Stop, TAG_CHECK, TAG_MANUAL, TAG_PURCHASED
 
 
 class Page:
@@ -43,7 +43,14 @@ def world(home, monkeypatch):
     monkeypatch.setattr(geocode, "lookup", lambda *a: None)  # offline
     monkeypatch.setattr(session, "ensure", lambda *a: None)
     monkeypatch.setattr(checkout, "prepare", prepare)
-    monkeypatch.setattr(checkout, "select_wallet", lambda *a: state["review"])
+    def select_payment(page, units, place, payment):
+        if state.get("payment_error"):
+            raise state["payment_error"]
+        calls.append(("method", payment["method"]))
+        return state["review"]
+
+    monkeypatch.setattr(checkout, "select_payment", select_payment)
+    monkeypatch.setattr(checkout, "read_review", lambda *a: state["review"])
     monkeypatch.setattr(checkout, "pay", lambda page: calls.append(("pay",)))
     monkeypatch.setattr(checkout, "confirmed", lambda page, minutes: state["confirmed"])
     monkeypatch.setattr(checkout, "latest_purchase_id", lambda *a: "555")
@@ -56,7 +63,7 @@ def world(home, monkeypatch):
 
 
 def kinds(calls):
-    return [c if len(c) == 1 or c[0] in ("tag+", "tag-") else c[:1] for c in calls]
+    return [c if len(c) == 1 or c[0] in ("tag+", "tag-") else c[:1] for c in calls if c[0] != "method"]
 
 
 def test_auto_purchase_tags_before_paying_and_fulfils_after_confirmation(world):
@@ -148,3 +155,34 @@ def test_dry_run_changes_nothing(world):
     results = run_module.run("demo", dry_run=True)
     assert {r["order"]: r["result"] for r in results} == {"#11": "manual", "#10": "dry_run"}
     assert kinds(world["calls"]) == [("prepare",)] and ledger.entries("demo") == []
+
+
+def pay_by_card(kind="debit", **extra):
+    store = config.store("demo")
+    store["payment"] = {"method": "card", "card": "Visa Débito ****1234", "kind": kind, **extra}
+    config.save_store(store)
+
+
+def test_a_card_pays_even_when_the_balance_is_short(world):
+    pay_by_card()
+    world["review"] = Review(1, 11980, 2990, 13990, 100, "Los Aromos 1234", None)
+    results = run_module.run("demo")
+    assert results[0]["result"] == "purchased" and results[0]["payment"] == "Visa Débito ****1234"
+    assert ("method", "card") in world["calls"]
+
+
+def test_a_payment_method_that_fails_stops_the_run_without_paying_or_flagging(world):
+    pay_by_card()
+    world["payment_error"] = Stop("payment_method_unavailable", method="Visa Débito ****1234")
+    results = run_module.run("demo")
+    assert results[0]["result"] == "stopped" and results[0]["reason"] == "payment_method_unavailable"
+    assert kinds(world["calls"]) == [("prepare",)]
+    assert run_module.exit_code(results) == run_module.EXIT_LIMIT
+
+
+def test_a_credit_card_needs_its_installments(world):
+    import pytest
+    with pytest.raises(config.ConfigError, match="installments"):
+        pay_by_card("credit")
+    pay_by_card("credit", installments=1)
+    assert config.store("demo")["payment"]["installments"] == 1

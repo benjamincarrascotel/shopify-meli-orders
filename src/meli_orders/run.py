@@ -99,6 +99,13 @@ def _manual(store, order, problem, dry_run):
     return {"order": order["name"], "result": "manual", "reason": problem.code, "text": reason}
 
 
+def payment_label(payment):
+    """«Mercado Pago balance», or the card as Mercado Libre lists it, with its installments for a credit card."""
+    if payment["method"] == "account_money":
+        return t("payment.balance")
+    return payment["card"] + (f" · {t('payment.installments', n=payment['installments'])}" if payment.get("kind") == "credit" else "")
+
+
 def _stopped(order, code, **details):
     return {"order": order["name"], "result": "stopped", "reason": code, "text": t(f"reason.{code}", **details), **details}
 
@@ -124,9 +131,16 @@ def _prepare(page, store, site, order, decided, later, files, dry_run, approve):
             review, problem = None, error
     if review is None:
         raise problem
-    if review.balance is None:
+    payment = store["payment"]
+    try:
+        # chosen before the figures are shown: the user approves what the chosen method really costs
+        review = checkout.select_payment(page, units, review.place, payment)
+    except Stop as stop:  # never another method on its own: the run stops and the user chooses
+        return _stopped(order, stop.code, **stop.details)
+    by_balance = payment["method"] == "account_money"
+    if by_balance and review.balance is None:
         return _stopped(order, "balance_unreadable")
-    if review.balance < review.total + later:
+    if by_balance and review.balance < review.total + later:
         # checked before the first purchase against everything still pending, so a run never ends half bought
         return _stopped(order, "insufficient_balance", balance=review.balance, needed=review.total + later)
 
@@ -135,8 +149,8 @@ def _prepare(page, store, site, order, decided, later, files, dry_run, approve):
         "recipient": who["name"], "address": f"{review.place}, {who['city']}", "units": units,
         "items": review.total - (review.shipping or 0), "shipping": review.shipping or 0, "total": review.total,
         "delivery": review.delivery,
-        "balance": review.balance, "balance_after": review.balance - review.total,
-        "currency": store["limits"]["currency"],
+        "balance": review.balance, "balance_after": None if review.balance is None else review.balance - review.total,
+        "currency": store["limits"]["currency"], "payment": payment_label(payment),
     }
     _snapshot(page, files, "review", html=False)
     if dry_run:
@@ -156,12 +170,12 @@ def _pay(page, store, site, order, decided, facts, files):
     slug, domain = store["slug"], store["shopify"]["domain"]
     product, units, name = decided["product"], decided["units"], order["name"]
     facts = {k: v for k, v in facts.items() if k != "result"}
-    review = checkout.select_wallet(page, units, facts.pop("place"))
-    if review.balance is None or review.balance < review.total:
+    review = checkout.read_review(page, units, facts.pop("place"))  # the method was chosen in _prepare
+    if store["payment"]["method"] == "account_money" and (review.balance is None or review.balance < review.total):
         return _stopped(order, "insufficient_balance", balance=review.balance or 0, needed=review.total)
     facts |= {"items": review.total - (review.shipping or 0), "shipping": review.shipping or 0,
               "total": review.total, "balance": review.balance,
-              "balance_after": review.balance - review.total}
+              "balance_after": None if review.balance is None else review.balance - review.total}
 
     shopify.add_tag(domain, order["id"], TAG_CHECK)  # from here a later run must not buy this order again
     checkout.pay(page)

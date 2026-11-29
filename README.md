@@ -24,12 +24,14 @@ These are strict. Nothing works without them, and `meli-orders doctor` checks th
 | 2 | [Google Chrome](https://www.google.com/chrome/) (Chromium is not enough) | It is the browser the tool drives |
 | 3 | [Shopify CLI](https://shopify.dev/docs/api/shopify-cli) with the `shopify store auth` and `shopify store execute` commands (run with 4.9.4) | Orders are read, tagged and fulfilled through it |
 | 4 | A Shopify store where you can approve app access (owner or staff with that permission) | One approval, the first time |
-| 5 | A Mercado Libre account you can log in to, with **Mercado Pago balance** | Purchases are paid only with that balance. No card, no other method |
+| 5 | A Mercado Libre account you can log in to, with **Mercado Pago balance** or a **card saved in the account** | Purchases are paid with the store's chosen method (`store payment`). A new card or a bank transfer is never automated |
 | 6 | Python 3.11 to 3.13, which [uv](https://docs.astral.sh/uv/) installs for you | The tool is a Python program |
 
 What the tool assumes:
 
-- **The balance covers the purchases.** A run compares it with everything pending and stops if it is short.
+- **The chosen payment method covers the purchases.** With the balance, a run compares it with everything
+  pending and stops if it is short. With a card, a security-code request waits for you to type it in the
+  window; the code is never stored. A method that fails stops the run: it never switches to another one.
 - **One product per order.** An order may have several units of one configured product; an order that mixes
   products is left for you.
 - **The listing sells the same product you sell.** You choose the listings; the tool checks seller and
@@ -108,10 +110,11 @@ For every open, paid, unfulfilled order whose product is configured:
    Shopify's checkout has no RUT field, so a store may relabel «Empresa» (Company) as «RUT»: the order then
    shows the customer's RUT as company. A RUT there is not sent and does not make the address a workplace;
    any other company does.
-3. Reads the real total and the Mercado Pago balance from the payment screen.
+3. Chooses the store's payment method (the balance, or a saved card with its installments) and reads the
+   real total, and the balance, from the payment screen. Saved-card screens are not exercised yet.
 4. The first purchase of a product stops here: the browser closes and you get the figures to approve. After
    it you choose whether that product is bought automatically or asks every time.
-5. Pays with the Mercado Pago balance, waits for Mercado Libre's confirmation, then tags the order, writes
+5. Pays with that method, waits for Mercado Libre's confirmation, then tags the order, writes
    the purchase in its note and in the local ledger, and fulfils it in Shopify.
 
 ### Rules it never breaks
@@ -123,7 +126,7 @@ For every open, paid, unfulfilled order whose product is configured:
   about it changes. Remove the tag, or use `--retry-manual`, to try again.
 - There is no price or shipping cap: a purchase costs what the listing and the delivery cost that day, and
   the first purchase of a product shows you price, shipping and total before paying. A run never spends
-  past the store's optional daily cap or the balance. The balance is checked against everything pending
+  past the store's optional daily cap or, when paying with it, the balance. The balance is checked against everything pending
   before the first purchase of a run.
 
 ### Exit codes of `run`
@@ -133,7 +136,7 @@ For every open, paid, unfulfilled order whose product is configured:
 | 0 | Done, or nothing to buy |
 | 10 | Some orders were left for manual review |
 | 20 | A purchase waits for approval: `meli-orders run <store> --approve '<order>'` |
-| 30 | Stopped by the daily cap or the balance |
+| 30 | Stopped by the daily cap, the balance or the payment method |
 | 1 | Error, or a payment whose confirmation was not seen |
 
 ## Configuration

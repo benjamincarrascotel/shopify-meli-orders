@@ -316,10 +316,88 @@ def prepare(page, listing, units, recipient=None, ours=frozenset()):
     return read_review(page, units, place)
 
 
-def select_wallet(page, units, place):
-    """Choose the Mercado Pago balance and read the review again: payment-method promotions change the total."""
-    page.get_by_role("radio", name=re.compile("Dinero disponible")).check()
-    page.wait_for_timeout(3000)
+def method_kind(option_id, label):
+    """What a payment option is, from its radio id and label. Only the balance and saved cards are automated:
+    a new card would need its number typed, a bank transfer a login at the bank."""
+    if option_id == "account_money":
+        return "account_money"
+    if option_id.startswith("new_") or option_id == "fintoc":
+        return "not_automated"
+    plain = norm(label)
+    return "debit" if "debito" in plain else "credit" if "credito" in plain else "other"
+
+
+def payment_methods(page):
+    """[{label, kind}] of every option in «Elige cómo pagar», reached from the review with «Mostrar todos».
+
+    Observed 2026-11-29 on an account without saved cards: radios `account_money`, `fintoc` (transfer),
+    `new_debit_card`, `new_credit_card`, each labelled by its row. How a saved card is listed is not exercised.
+    """
+    page.get_by_text("Mostrar todos", exact=True).first.click()
+    page.get_by_text("Elige cómo pagar").first.wait_for()
+    found = []
+    for radio in page.locator("input.andes-radio__input[type=radio]").all():
+        option_id = (radio.get_attribute("id") or "").split("-_")[0]
+        labelled = radio.get_attribute("aria-labelledby")
+        label = page.locator(f"[id='{labelled}']").inner_text().splitlines()[0] if labelled else option_id
+        label = re.sub(r"\s+-\s+(No )?Seleccionado$", "", label).strip()  # the radio's state, read aloud
+        found.append({"label": label, "kind": method_kind(option_id, label)})
+    return found
+
+
+def _wait_for_security_code(page, minutes=5):
+    """A saved card may ask for its CVV. The tool never stores it: a person types it in the visible window
+    (not exercised)."""
+    code = page.get_by_role("textbox", name=re.compile("Código de seguridad|CVV", re.I))
+    try:
+        code.first.wait_for(timeout=4000)
+    except Exception:
+        return
+    for _ in range(minutes * 30):
+        if not code.first.is_visible() or len(code.first.input_value().strip()) >= 3:
+            return
+        page.wait_for_timeout(2000)
+    raise Stop("cvv_not_entered")
+
+
+def select_payment(page, units, place, payment):
+    """Choose the store's payment method and read the review again: payment-method promotions change the total.
+
+    The balance is a radio on the review itself (observed 2026-11-21). A saved card is looked for there and
+    then in «Elige cómo pagar»; its installments and CVV screens are not exercised.
+    """
+    if payment["method"] == "account_money":
+        page.get_by_role("radio", name=re.compile("Dinero disponible")).check()
+        page.wait_for_timeout(3000)
+        return read_review(page, units, place)
+    card = page.get_by_role("radio", name=re.compile(re.escape(payment["card"]), re.I))
+    if not card.count():
+        more = page.get_by_text("Mostrar todos", exact=True)
+        if more.count():
+            more.first.click()
+            page.get_by_text("Elige cómo pagar").first.wait_for()
+    if not card.count():
+        raise Stop("payment_method_unavailable", method=payment["card"])
+    card.first.check()
+    page.wait_for_timeout(2000)
+    if payment.get("kind") == "credit":
+        n = payment["installments"]
+        option = page.get_by_text(re.compile(rf"^\s*{n}\s*cuotas?\b", re.I))
+        try:
+            option.first.wait_for(timeout=8000)
+        except Exception:
+            raise Stop("installments_unavailable", installments=n)
+        option.first.click()
+    _wait_for_security_code(page)
+    go_on = page.get_by_role("button", name="Continuar")
+    for _ in range(4):  # «Elige cómo pagar», then cuotas: each step ends with «Continuar»
+        if page.get_by_text("Finaliza tu compra").count() or not go_on.count():
+            break
+        go_on.first.click()
+        page.wait_for_timeout(2500)
+        _wait_for_security_code(page)
+    page.get_by_text("Finaliza tu compra").first.wait_for()
+    page.wait_for_timeout(2000)
     return read_review(page, units, place)
 
 
