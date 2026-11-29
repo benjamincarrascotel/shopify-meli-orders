@@ -41,6 +41,7 @@
   "reason.quantity_unavailable": "La publicación no ofrece {units} unidades.",
   "reason.quantity_not_confirmed": "La pantalla de pago no confirma {units} unidades.",
   "reason.checkout_not_reached": "La publicación no llevó a la pantalla de pago.",
+  "reason.captcha": "Mercado Libre pidió «No soy un robot» y nadie lo marcó en la ventana del navegador en 5 minutos. Vuelve a correr y márcalo cuando aparezca.",
   "reason.session_expired": "La sesión de Mercado Libre venció. Corre `meli-orders store login <tienda>`.",
   "reason.review_unreadable": "No se pudo leer el total en la pantalla de pago.",
   "reason.daily_cap": "Se superaría el tope diario {cap} (gastado hoy: {spent}).",

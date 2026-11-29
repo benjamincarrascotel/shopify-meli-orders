@@ -41,6 +41,7 @@
   "reason.quantity_unavailable": "The listing does not offer {units} units.",
   "reason.quantity_not_confirmed": "The payment screen does not confirm {units} units.",
   "reason.checkout_not_reached": "The listing did not lead to the payment screen.",
+  "reason.captcha": "Mercado Libre asked for «No soy un robot» and nobody ticked it in the browser window within 5 minutes. Run again and tick it when it shows.",
   "reason.session_expired": "The Mercado Libre session expired. Run `meli-orders store login <store>`.",
   "reason.review_unreadable": "The total on the payment screen could not be read.",
   "reason.daily_cap": "The daily cap {cap} would be exceeded (spent today: {spent}).",

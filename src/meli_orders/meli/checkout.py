@@ -229,6 +229,20 @@ def purchase_id_of(url):
     return found.group(1) if found else None
 
 
+def wait_for_human(page, minutes=5):
+    """Wait for a person to pass «Por seguridad, completa este paso» in the visible window.
+
+    Mercado Libre sends the browser to /captcha/wall/logged?go_url=<listing> with a reCAPTCHA (seen
+    2026-11-29, every listing of a run). The tool never solves it: it waits for the user to tick it, and
+    stops the run if nobody does, since every other listing would hit the same wall.
+    """
+    for _ in range(minutes * 30):
+        if "/captcha/" not in page.url:
+            return
+        page.wait_for_timeout(2000)
+    raise Stop("captcha")
+
+
 def prepare(page, listing, units, recipient=None, ours=frozenset()):
     """Reach the review screen for `units` of `listing`.
 
@@ -242,6 +256,7 @@ def prepare(page, listing, units, recipient=None, ours=frozenset()):
     bought by hand, so it stops. The «Continuar compra» click is not exercised against the real site.
     """
     page.goto(listing["url"], wait_until="domcontentloaded")
+    wait_for_human(page)
     buy = page.get_by_role("button", name="Comprar ahora").first
     try:
         buy.wait_for()

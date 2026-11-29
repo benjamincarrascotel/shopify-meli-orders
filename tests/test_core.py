@@ -219,3 +219,24 @@ def test_openstreetmap_corrects_the_street_only_with_the_same_number_in_the_same
     assert geocode.corrected(who, {**found, "house_number": "1235"}) == who
     assert geocode.corrected(who, {**found, "suburb": "Macul"}) == who
     assert geocode.corrected(who, None) == who
+
+
+def test_captcha_wall_waits_for_a_person_then_stops():
+    import pytest
+    from meli_orders.meli.checkout import wait_for_human
+    from meli_orders.orders import Stop
+
+    class Page:
+        def __init__(self, urls):
+            self.urls = urls
+        @property
+        def url(self):
+            return self.urls[0]
+        def wait_for_timeout(self, ms):
+            if len(self.urls) > 1:
+                self.urls.pop(0)
+
+    wait_for_human(Page(["https://x/captcha/wall/logged", "https://x/p/MLC1"]))  # ticked: goes on
+    with pytest.raises(Stop) as stop:
+        wait_for_human(Page(["https://x/captcha/wall/logged"]), minutes=1)
+    assert stop.value.code == "captcha"
