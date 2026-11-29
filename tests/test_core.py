@@ -42,7 +42,7 @@ def test_store_domain_is_taken_as_given_or_reported_missing(monkeypatch):
 
 def test_recipient_from_order():
     assert recipient(order(), CL) == {"name": "Ana Soto", "phone": "912345678", "street": "Los Aromos 1234",
-                                      "city": "Ñuñoa", "notes": "Casa", "workplace": False}
+                                      "city": "Ñuñoa", "notes": "Casa", "km": None, "workplace": False}
 
 
 def test_a_rut_in_the_company_field_is_not_a_workplace():
@@ -240,3 +240,32 @@ def test_captcha_wall_waits_for_a_person_then_stops():
     with pytest.raises(Stop) as stop:
         wait_for_human(Page(["https://x/captcha/wall/logged"]), minutes=1)
     assert stop.value.code == "captcha"
+
+
+def test_openstreetmap_keeps_the_customers_number_on_a_street_it_knows_without_numbers():
+    who = {"street": "Las Acacias 450 Lo Prado", "city": "Lo Prado", "notes": ""}
+    road = {"road": "Avenida Las Acacias", "town": "Villa Azul", "display_name": "Avenida Las Acacias, Villa Azul, Lo Prado, Chile"}
+    assert geocode.corrected(who, road) == {"street": "Avenida Las Acacias 450", "city": "Lo Prado", "notes": "Lo Prado"}
+    assert geocode.corrected(who, {**road, "road": "Avenida Las Salinas"}) == who
+    assert geocode.corrected({**who, "street": "450"}, road) == {**who, "street": "450"}
+    rural = {"street": "Las Vertientes km 12", "city": "Pirque", "notes": ""}
+    assert geocode.corrected(rural, {"road": "Las Vertientes", "village": "Pirque"}) == rural
+
+
+def test_a_kilometre_is_kept_apart_and_a_road_without_number_is_matched_by_name():
+    def at(address1, address2=None):
+        base = order()
+        return {**base, "shippingAddress": {**base["shippingAddress"], "address1": address1, "address2": address2}}
+    who = recipient(at("Las Vertientes km 12", "parcela 3"), site("MLC"))
+    assert who["street"] == "Las Vertientes km 12" and who["km"] == "km 12" and who["notes"] == "parcela 3"
+    assert recipient(at("Los Olmos 9"), site("MLC"))["km"] is None
+    seen = ["Las Vertientes, Pirque", "Las Vertientes 12, Pirque", "Las Vertientes, Talca"]
+    assert pick_suggestion(seen, "Las Vertientes", "Pirque", numbered=False) == "Las Vertientes, Pirque"
+    assert pick_suggestion(["Vertientez, Pirque", "Vertientos, Pirque"], "Las Vertientes", "Pirque", numbered=False) is None
+
+
+def test_the_same_street_offered_with_and_without_a_sector_is_one_street():
+    seen = ["Avenida Las Acacias 450, Lo Prado", "Calle Las Acacias 450, Valparaíso", "Avenida Las Acacias 450, Villa Azul, Lo Prado"]
+    assert pick_suggestion(seen, "Avenida Las Acacias 450", "Lo Prado") == seen[0]
+    assert pick_suggestion(["Avenida Las Acacias 450, Lo Prado", "Calle Las Acacias 450, Lo Prado"], "Las Acacias 450", "Lo Prado") is None
+

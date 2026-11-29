@@ -27,6 +27,8 @@ applies and what to ask first. Run commands as `uv run meli-orders ...` from the
 - Never assume which store: with more than one, ask.
 - Never pay around the tool: do not click in its browser, do not pass `--approve` without the user's yes to
   the figures of that purchase, do not edit order tags to force a retry unless the user says so.
+- An address Mercado Libre does not recognize is corrected in Shopify without asking, only as
+  [purchase-run](skills/purchase-run/SKILL.md) describes (90 % confidence, at most two tries), and reported afterwards.
 - Never fulfil an order by hand to "fix" a run. An order is fulfilled only by a confirmed purchase.
 - `local/` holds store configuration, the purchase ledger and logged-in browser sessions. Never commit,
   copy, print or upload anything from it. Do not paste customer names, addresses or phones into files in git.

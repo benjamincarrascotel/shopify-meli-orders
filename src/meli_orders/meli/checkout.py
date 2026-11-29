@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-from ..orders import ListingProblem, OrderProblem, Stop, norm
+from ..orders import KM, ListingProblem, OrderProblem, Stop, norm
 
 AMOUNT = r"\$\s*([\d.]+(?:,\d+)?)"
 
@@ -61,20 +61,27 @@ def bare(text):
     return without_symbols(norm(text))
 
 
-def pick_suggestion(texts, street, city):
+def pick_suggestion(texts, street, city, numbered=True):
     """The autocomplete entry for this street and number in this city; None when it is missing or ambiguous.
 
-    The house number must be the same. The street name may differ by a spelling slip or a symbol
-    («Ohiggins» for «O'Higgins»): the closest name wins when it is close enough and clearly ahead.
+    The house number must be the same (numbered=False: a street without number, matched by name only). The
+    street name may differ by a spelling slip or a symbol («Ohiggins» for «O'Higgins»): the closest name wins
+    when it is close enough and clearly ahead. The same street offered with and without a sector of the commune
+    («Avenida Las Acacias 450, Lo Prado» and «…, Villa Azul, Lo Prado», observed 2026-11-29) is one street: the
+    entry without the sector wins.
     """
-    number = re.findall(r"\d+", street)[-1]
+    number = re.findall(r"\d+", street)[-1:] if numbered else []
     in_city = [t for t in dict.fromkeys(texts)
                if "\n" not in t and "," in t and norm(t.rsplit(",", 1)[1]) == norm(city)
-               and re.findall(r"\d+", t.split(",")[0])[-1:] == [number]]
-    scored = sorted(((SequenceMatcher(None, bare(t.split(",")[0]), bare(street)).ratio(), t) for t in in_city), reverse=True)
-    if not scored or scored[0][0] < 0.8 or (len(scored) > 1 and scored[1][0] > scored[0][0] - 0.05):
+               and re.findall(r"\d+", t.split(",")[0])[-1:] == number]
+    scored = sorted(((SequenceMatcher(None, bare(t.split(",")[0]), bare(street)).ratio(), -t.count(","), t) for t in in_city), reverse=True)
+    if not scored or scored[0][0] < 0.8:
         return None
-    return scored[0][1]
+    best = scored[0][2]
+    rivals = [s for s in scored[1:] if bare(s[2].split(",")[0]) != bare(best.split(",")[0])]
+    if rivals and rivals[0][0] > scored[0][0] - 0.05:
+        return None
+    return best
 
 
 def selected_variations(page):
@@ -121,6 +128,18 @@ def deliver_to(page, recipient):
         page.wait_for_timeout(2500)
         number = re.findall(r"\d+", street)[-1]
         pick = pick_suggestion(page.get_by_text(re.compile(number)).all_inner_texts(), street, recipient["city"])
+        km = recipient.get("km")
+        if not pick and km:
+            # a road the autocomplete does not know at that kilometre: the road alone, «La calle no tiene
+            # número», and the kilometre in the apartment field (observed 2026-11-29: shown as «<road> SN, km N»)
+            road = KM.sub("", street).strip(" ,.-")
+            box.fill("")
+            box.press_sequentially(road, delay=80)
+            page.wait_for_timeout(2500)
+            texts = page.get_by_text(re.compile(re.escape(road), re.I)).all_inner_texts()
+            pick = pick_suggestion(texts, road, recipient["city"], numbered=False)
+        else:
+            km = None  # the kilometre was taken as the number
         if not pick:
             raise OrderProblem("address_not_found", street=street, city=recipient["city"])
         # the list item, not its text: clicking the text copies it without selecting the place (observed 2026-11-21)
@@ -137,7 +156,10 @@ def deliver_to(page, recipient):
         if place != chosen:
             box.fill(place)
         no_number = page.get_by_role("checkbox", name="La calle no tiene número")
-        if no_number.count() and no_number.is_checked():  # left checked by a draft, it saves the number as «SN»
+        if km:
+            no_number.check()
+            page.get_by_role("textbox", name=re.compile("Departamento|Depto|Piso", re.I)).first.fill(km)
+        elif no_number.count() and no_number.is_checked():  # left checked by a draft, it saves the number as «SN»
             no_number.uncheck()
         page.get_by_role("textbox", name="Nombre y apellido").fill(recipient["name"])
         page.get_by_role("textbox", name="Teléfono").fill(recipient["phone"])
@@ -157,13 +179,14 @@ def deliver_to(page, recipient):
         except Exception:
             split = None  # an address taken as suggested goes straight to the map
         if split:
-            if split.locator("#streetNumber").input_value().strip() != re.findall(r"\d+", place)[-1]:
+            if not km and split.locator("#streetNumber").input_value().strip() != re.findall(r"\d+", place)[-1]:
                 raise OrderProblem("map_shows_other_address")
             split.get_by_text("Continuar", exact=True).click()
             split.wait_for(state="hidden")
-        shown = norm(f"{place}, {recipient['city']}")
+        # without a number the label may add «S/N» between street and commune (observed 2026-11-29)
+        shown = [norm(place), norm(recipient["city"])] if km else [norm(f"{place}, {recipient['city']}")]
         for _ in range(20):  # the label under the map settles after the confirmation
-            if shown in norm(page.inner_text("body")):
+            if all(s in norm(page.inner_text("body")) for s in shown):
                 break
             page.wait_for_timeout(250)
         else:

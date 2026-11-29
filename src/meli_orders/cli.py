@@ -7,6 +7,7 @@
   meli-orders product list|search|inspect|init|relink|check|approval ...
   meli-orders status <store>                      pending orders and what a run would do
   meli-orders run <store>                         the purchase run
+  meli-orders order address <store> <order> ...   correct an address Mercado Libre does not recognize
 
 Exit codes of `run`: 0 done, 10 orders left for manual review, 20 an approval is needed,
 30 stopped by a limit or the balance, 1 error or a payment that could not be confirmed.
@@ -228,6 +229,18 @@ def cmd_status(args):
     })
 
 
+def cmd_order_address(args):
+    """Correct an order's shipping address so Mercado Libre recognizes it."""
+    store = config.store(args.store)
+    domain = store["shopify"]["domain"]
+    order = next((o for o in shopify.open_paid_orders(domain) if o["name"] == args.order), None)
+    if not order:
+        raise Stop("order_not_open", order=args.order)
+    shopify.update_shipping_address(domain, order, args.address1, args.address2, args.city)
+    ship = order["shippingAddress"]
+    show({"order": order["name"], "address1": ship["address1"], "address2": ship["address2"], "city": ship["city"]})
+
+
 def _print_results(results):
     if not results:
         print(t("run.nothing"))
@@ -322,6 +335,12 @@ def build():
             (("--save",), {"action": "store_true", "help": "record what was measured in the product file"}),
             (("--evidence",), {"help": "why the listing is the same product; saved with --save"}))
     command(products, "approval", cmd_product_approval, store, key, (("mode",), {"choices": ["auto", "each"]}))
+
+    orders = commands.add_parser("order", help="correct an order").add_subparsers(dest="action", required=True)
+    command(orders, "address", cmd_order_address, store, (("order",), {"help": "e.g. '#1234'"}),
+            (("--address1",), {"required": True, "help": "street and number as the map names them, or «Road km N»"}),
+            (("--address2",), {"default": "", "help": "lot, sector, references and the customer's original text"}),
+            (("--city",), {"help": "commune, only when the map shows the street in another one"}))
     return parser
 
 

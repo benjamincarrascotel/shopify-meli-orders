@@ -23,6 +23,10 @@ class ListingProblem(Stop):
     """Wrong with this listing (seller, stock, price): the next listing of the product may still work."""
 
 
+# a rural address gives the kilometre of the road, never a house number: «Las Vertientes km 12», «Ruta 5 km 12,5»
+KM = re.compile(r"\bkm\.?\s*\d+(?:[.,]\d+)?", re.I)
+
+
 def norm(text):
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return " ".join(plain.lower().split())
@@ -82,6 +86,7 @@ def recipient(order, site):
         "street": street,
         "city": ship["city"],
         "notes": notes,
+        "km": (KM.search(street) or [None])[0],
         "workplace": bool(ship.get("company")) and not is_rut(ship["company"]),
     }
 

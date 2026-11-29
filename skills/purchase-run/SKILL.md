@@ -77,14 +77,45 @@ Tell the user, in their language: orders bought with total and purchase number, 
 review with the reason, anything that stopped the run and what they need to do. Do not paste customer
 addresses or phones into files.
 
-## Manual-review orders
+## Addresses Mercado Libre does not recognize: correct them yourself
 
-They are skipped by later runs.
+Before an address problem is left for the user, fix it yourself. Do not ask: the user has said they
+would take the same decision, and you can research it better than they can. This applies to results with
+reason `address_not_found`, `map_shows_other_address`, `address_form_refused` or `address_without_number`.
 
-The run already checks each street with OpenStreetMap before typing it. An order that is still
-`address_not_found` has an address OpenStreetMap did not confirm: look it up on a map, show the user what
-the map gives (street, number, commune), and only on their yes change the address in Shopify, putting the
-neighbourhood or house details in the second line. Then retry that order.
+The run already checks the street with OpenStreetMap before typing it. When OpenStreetMap knows the street
+but not the number, the street takes the map's name and keeps the customer's number. When the street
+carries «km N», the run first types it as written. If the autocomplete does not offer it, the run types
+the road alone, ticks «La calle no tiene número» and writes the kilometre in the apartment field. What is
+still refused comes to you.
 
- After the user fixed the cause (for example the address in Shopify), run
+1. **OpenStreetMap first.** Query Nominatim (`https://nominatim.openstreetmap.org/search`, `format=jsonv2`,
+   `addressdetails=1`, `countrycodes=<site>`, User-Agent `meli-orders`, at most one request a second)
+   free-form and structured. Try variations of the name: with and without Avenida/Calle/Pasaje/Camino,
+   without the words that are a lot, sector or villa, and the commune alone. The commune can appear only in
+   `display_name`.
+2. **Then the web.** Search for the street and commune, and open Google Maps in Chrome, following the
+   chrome-browser skill. Read the street's name as the map writes it.
+3. **Work out the address:**
+   - `address1`: the street as the map names it, followed by the house number from the customer's text
+     («Avenida Las Acacias 450»). A number after «km» is a kilometre, not a house number: rural addresses
+     are «Road km N» («Las Vertientes km 12»).
+   - `address2`: everything else (lote, parcela, sector, villa, references), then the customer's original
+     text. It becomes the «Indicaciones» the courier reads.
+   - The commune stays the customer's, unless the map shows that street only in another commune.
+4. **Confidence of 90 % or more is required.** It means all of the following hold: the street exists in
+   that commune in at least one map source, the number (or kilometre) comes from the customer's own text,
+   and no second street of that name exists in the same commune. If so:
+   ```bash
+   uv run meli-orders order address <store> '<order>' --address1 '…' --address2 '…' [--city '…'] --json
+   uv run meli-orders run <store> --order '<order>' --retry-manual --json
+   ```
+   The order's note keeps the address as it was.
+5. **At most two corrections per order.** If the confidence is not reached, or two corrections were refused,
+   the order stays in manual review. Report what you tried and what each map showed.
+6. In the report, give each correction you made with the old and the new address.
+
+## Other manual-review orders
+
+They are skipped by later runs. After the user fixed the cause, run
 `uv run meli-orders run <store> --retry-manual --json`.

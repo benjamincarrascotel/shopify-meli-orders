@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 from . import browser
+from .messages import t
 from .orders import Stop
 
 # Requested in one approval so a later feature never needs a second one. write_* includes read_*.
@@ -157,6 +158,22 @@ def append_note(domain, order, line):
     query = "mutation($input: OrderInput!) { orderUpdate(input: $input) { userErrors { message } } }"
     _done(gql(domain, query, {"input": {"id": order["id"], "note": note}}, mutate=True)["orderUpdate"])
     order["note"] = note
+
+
+def update_shipping_address(domain, order, address1, address2, city=None):
+    """Replace the street lines (and the commune) of the order's shipping address; its note keeps the old one."""
+    # the whole address is sent back so no field is left empty by the update
+    fields = "firstName lastName company address1 address2 city provinceCode countryCode zip phone"
+    full = gql(domain, f"query($id: ID!) {{ order(id: $id) {{ shippingAddress {{ {fields} }} }} }}",
+               {"id": order["id"]})["order"]["shippingAddress"] or {}
+    ship = order.get("shippingAddress") or {}
+    before = ", ".join(filter(None, [full.get("address1"), full.get("address2"), full.get("city")]))
+    new = {"address1": address1, "address2": address2 or "", **({"city": city} if city else {})}
+    address = {k: v for k, v in {**full, **new}.items() if v is not None}
+    query = "mutation($input: OrderInput!) { orderUpdate(input: $input) { userErrors { message } } }"
+    _done(gql(domain, query, {"input": {"id": order["id"], "shippingAddress": address}}, mutate=True)["orderUpdate"])
+    order["shippingAddress"] = {**ship, **new}
+    append_note(domain, order, t("note.address_corrected", before=before))
 
 
 def fulfill(domain, order_id):

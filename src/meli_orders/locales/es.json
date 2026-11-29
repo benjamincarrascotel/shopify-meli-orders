@@ -68,5 +68,7 @@
   "fix.chrome_linux": "Instala Google Chrome (Chromium no sirve) desde https://www.google.com/chrome/ . Debian/Ubuntu: wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt install ./google-chrome-stable_current_amd64.deb",
   "fix.shopify_darwin": "Instala la CLI de Shopify: brew tap shopify/shopify && brew install shopify-cli  (o, con Node.js: npm install -g @shopify/cli@latest)",
   "fix.shopify_win32": "Instala la CLI de Shopify. Necesita Node.js: winget install -e --id OpenJS.NodeJS.LTS , y en una terminal nueva: npm install -g @shopify/cli@latest",
-  "fix.shopify_linux": "Instala la CLI de Shopify. Necesita Node.js (https://nodejs.org , LTS), y luego: npm install -g @shopify/cli@latest"
+  "fix.shopify_linux": "Instala la CLI de Shopify. Necesita Node.js (https://nodejs.org , LTS), y luego: npm install -g @shopify/cli@latest",
+  "note.address_corrected": "Dirección corregida para Mercado Libre; antes: {before}",
+  "reason.order_not_open": "El pedido {order} no está abierto, pagado y sin preparar."
 }
