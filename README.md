@@ -101,9 +101,13 @@ For every open, paid, unfulfilled order whose product is configured:
    OpenStreetMap (Nominatim, free, no key): when it has the same number in the same commune, its street name
    is typed and anything the customer wrote after the number («villa los pinos») goes to the notes; when it
    knows a street of that name in the commune but not the number, its name is typed with the customer's
-   number; with no answer the address is typed as written. A «km N» is a kilometre, not a house number: if
+   number. When OpenStreetMap does not correct it, Google Maps is asked in the same Chrome window: its
+   answer is used only with the customer's street name, number and commune, since it also answers with a
+   nearby street of another name. With no answer the address is typed as written. A «km N» is a kilometre, not a house number: if
    the autocomplete has no such entry, the road alone is chosen with «La calle no tiene número» and the
-   kilometre goes to the apartment field (observed 2026-11-29: shown as «<road> SN, km N»). This sends each order's street and commune to OpenStreetMap. Mercado Libre's suggestion must be in the order's
+   kilometre goes to the apartment field (observed 2026-11-29: shown as «<road> SN, km N»). This sends each order's street and commune to OpenStreetMap and, when it does not correct it, to Google Maps.
+   A common street can list other communes first: when none of the suggestions is the order's commune, the
+   street is typed again with the commune after it. Mercado Libre's suggestion must be in the order's
    commune, with the same number and a close street name (a spelling slip or «Ohiggins» for «O'Higgins»
    passes). Symbols its own forms refuse are removed. Anything that does not match sends the order to
    manual review with the reason.

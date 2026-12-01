@@ -118,7 +118,7 @@ def _prepare(page, store, site, order, decided, later, files, dry_run, approve):
     spent = ledger.spent_today(slug)
     if daily is not None and spent + estimate(product, units) > daily:
         return _stopped(order, "daily_cap", cap=daily, spent=spent)
-    who = geocode.check(recipient(order, site), site)
+    who = geocode.check(recipient(order, site), site, page)
 
     # purchases this tool made for other orders: the only ones a «compra igual» warning may point at
     ours = {e["purchase_id"] for e in ledger.entries(slug) if e["result"] == "purchased" and e.get("purchase_id")}

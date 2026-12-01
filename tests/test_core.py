@@ -252,6 +252,22 @@ def test_openstreetmap_keeps_the_customers_number_on_a_street_it_knows_without_n
     assert geocode.corrected(rural, {"road": "Las Vertientes", "village": "Pirque"}) == rural
 
 
+def test_google_maps_counts_only_with_the_customers_street_number_and_commune(monkeypatch):
+    url = "https://www.google.com/maps/place/Sta.+Rosa+912,+3930333+Bulnes,+%C3%91uble,+Chile/@-36.74,-72.29,17z"
+    found = geocode.from_google(url)
+    assert found == {"road": "Santa Rosa", "house_number": "912", "display_name": "Bulnes, Ñuble, Chile"}
+    assert geocode.from_google("https://www.google.com/maps/search/Calle+Inventada+999/@-36.7,-72.2,11z") is None
+    who = {"street": "Calle Santa RosÁ 912", "city": "Bulnes", "notes": "205"}
+    monkeypatch.setattr(geocode, "lookup", lambda *a: None)
+    monkeypatch.setattr(geocode, "google", lambda *a: found)
+    assert geocode.check(who, site("MLC"), page=object()) == {**who, "street": "Santa Rosa 912"}
+    assert geocode.check(who, site("MLC")) == who  # no browser, no Google
+    other = geocode.from_google("https://www.google.com/maps/place/Alcald%C3%ADa+450,+8990524+Santiago,+Lo+Prado,+Regi%C3%B3n+Metropolitana,+Chile/@-33.4,-70.7,17z")
+    monkeypatch.setattr(geocode, "google", lambda *a: other)
+    acacias = {"street": "Las Acacias 450", "city": "Lo Prado", "notes": ""}
+    assert geocode.check(acacias, site("MLC"), page=object()) == acacias  # another street is not a correction
+
+
 def test_a_kilometre_is_kept_apart_and_a_road_without_number_is_matched_by_name():
     def at(address1, address2=None):
         base = order()

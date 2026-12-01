@@ -123,25 +123,31 @@ def deliver_to(page, recipient):
         add.click()
         box = page.get_by_role("textbox", name="Calle y número")
         box.click()
-        box.fill("")  # the form keeps the draft of an attempt that stopped before saving (observed 2026-11-21)
-        box.press_sequentially(street, delay=80)
-        page.wait_for_timeout(2500)
-        number = re.findall(r"\d+", street)[-1]
-        pick = pick_suggestion(page.get_by_text(re.compile(number)).all_inner_texts(), street, recipient["city"])
+
+        def offered(text, shown):
+            # fill("") also clears the draft of an attempt that stopped before saving (observed 2026-11-21)
+            box.fill("")
+            box.press_sequentially(text, delay=80)
+            page.wait_for_timeout(2500)
+            return page.get_by_text(shown).all_inner_texts()
+
+        city = recipient["city"]
+        number = re.compile(re.findall(r"\d+", street)[-1])
+        pick = pick_suggestion(offered(street, number), street, city)
+        if not pick:
+            # a common street lists five other communes first: «Santa Rosa 912» showed Buin, Recoleta,
+            # Rancagua, Villa Alemana and Puerto Montt, not Bulnes; «Santa Rosa 912, Bulnes» found it (observed 2026-11-30).
+            pick = pick_suggestion(offered(f"{street}, {city}", number), street, city)
         km = recipient.get("km")
         if not pick and km:
             # a road the autocomplete does not know at that kilometre: the road alone, «La calle no tiene
             # número», and the kilometre in the apartment field (observed 2026-11-29: shown as «<road> SN, km N»)
             road = KM.sub("", street).strip(" ,.-")
-            box.fill("")
-            box.press_sequentially(road, delay=80)
-            page.wait_for_timeout(2500)
-            texts = page.get_by_text(re.compile(re.escape(road), re.I)).all_inner_texts()
-            pick = pick_suggestion(texts, road, recipient["city"], numbered=False)
+            pick = pick_suggestion(offered(road, re.compile(re.escape(road), re.I)), road, city, numbered=False)
         else:
             km = None  # the kilometre was taken as the number
         if not pick:
-            raise OrderProblem("address_not_found", street=street, city=recipient["city"])
+            raise OrderProblem("address_not_found", street=street, city=city)
         # the list item, not its text: clicking the text copies it without selecting the place (observed 2026-11-21)
         page.get_by_text(pick, exact=True).first.locator("xpath=ancestor::li[1]").click()
         # its own suggestion can be «O'Higgins 450», which the same form then refuses: «Evita incluir símbolos».

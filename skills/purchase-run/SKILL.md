@@ -96,8 +96,10 @@ Before an address problem is left for the user, fix it yourself. Do not ask: the
 would take the same decision, and you can research it better than they can. This applies to results with
 reason `address_not_found`, `map_shows_other_address`, `address_form_refused` or `address_without_number`.
 
-The run already checks the street with OpenStreetMap before typing it. When OpenStreetMap knows the street
-but not the number, the street takes the map's name and keeps the customer's number. When the street
+The run already checks the street with OpenStreetMap before typing it, and with Google Maps in its own
+Chrome when OpenStreetMap does not correct it. When a map knows the street but not the number, the street
+takes the map's name and keeps the customer's number. When the autocomplete offers the number only in other
+communes, the run types the street again followed by the commune. When the street
 carries «km N», the run first types it as written. If the autocomplete does not offer it, the run types
 the road alone, ticks «La calle no tiene número» and writes the kilometre in the apartment field. What is
 still refused comes to you.
@@ -107,8 +109,10 @@ still refused comes to you.
    free-form and structured. Try variations of the name: with and without Avenida/Calle/Pasaje/Camino,
    without the words that are a lot, sector or villa, and the commune alone. The commune can appear only in
    `display_name`.
-2. **Then the web.** Search for the street and commune, and open Google Maps in Chrome, following the
-   chrome-browser skill. Read the street's name as the map writes it.
+2. **Then the web.** The run has already asked Google Maps; look at what it could not settle. Search the web
+   for the street and commune, and read the street's name as the map writes it. Open Google Maps through
+   the Claude in Chrome extension (chrome-browser skill) only if it is connected: it is optional, and the
+   run never needs it. Never use the store's browser profile for this.
 3. **Work out the address:**
    - `address1`: the street as the map names it, followed by the house number from the customer's text
      («Avenida Las Acacias 450»). A number after «km» is a kilometre, not a house number: rural addresses

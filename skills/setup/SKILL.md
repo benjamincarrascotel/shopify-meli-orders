@@ -29,6 +29,8 @@ skill says `uv run meli-orders ...`.
 ## 2. The tool
 
 `uv sync` installs the project's libraries. Nothing else is downloaded: the browser is the user's Chrome.
+The address checks need no key or extension: OpenStreetMap is asked over the internet and Google Maps in
+that same Chrome. The Claude in Chrome extension is optional; nothing in a run depends on it.
 
 ## 3. Language
 

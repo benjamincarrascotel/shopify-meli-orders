@@ -41,6 +41,7 @@ def world(home, monkeypatch):
 
     monkeypatch.setattr(browser, "session", fake_session)
     monkeypatch.setattr(geocode, "lookup", lambda *a: None)  # offline
+    monkeypatch.setattr(geocode, "google", lambda *a: None)
     monkeypatch.setattr(session, "ensure", lambda *a: None)
     monkeypatch.setattr(checkout, "prepare", prepare)
     def select_payment(page, units, place, payment):
