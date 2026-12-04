@@ -286,6 +286,14 @@ def test_the_same_street_offered_with_and_without_a_sector_is_one_street():
     assert pick_suggestion(["Avenida Las Acacias 450, Lo Prado", "Calle Las Acacias 450, Lo Prado"], "Las Acacias 450", "Lo Prado") is None
 
 
+def test_a_street_with_an_alias_in_the_province_of_santiago():
+    seen = ["Dona Ines - Doña Inés 275, Pudahuel, Santiago", "Doña Inés 275, San Vicente de Tagua Tagua",
+            "Condominio Doña Inés 275, San Miguel", "Doña Inés 275, Curacaví"]
+    assert pick_suggestion(seen, "Doña Inés 275", "Pudahuel") == seen[0]
+    assert pick_suggestion(seen, "Doña Inés 275", "Santiago") is None
+    assert pick_suggestion(["Doña Inés 275, Santiago"], "Doña Inés 275", "Santiago") == "Doña Inés 275, Santiago"
+
+
 def test_payment_options_are_told_apart_by_id_and_label():
     from meli_orders.meli.checkout import method_kind
     assert method_kind("account_money", "Dinero disponible") == "account_money"

@@ -61,6 +61,20 @@ def bare(text):
     return without_symbols(norm(text))
 
 
+def street_of(suggestion):
+    """The street and number of an autocomplete entry. A street with an alias comes as «alias - name»:
+    «Dona Ines - Doña Inés 275, Pudahuel, Santiago» (observed 2026-12-04)."""
+    return suggestion.split(",")[0].split(" - ")[-1].strip()
+
+
+def commune_of(suggestion):
+    """The commune of an autocomplete entry: the last part, or the one before a trailing «Santiago»
+    («…, Pudahuel, Santiago», observed 2026-12-04). «X, Santiago» alone is the commune of Santiago.
+    shortcut: only the province of Santiago has been seen appended; add others when they show up."""
+    parts = suggestion.split(",")
+    return parts[-2] if len(parts) > 2 and norm(parts[-1]) == "santiago" else parts[-1]
+
+
 def pick_suggestion(texts, street, city, numbered=True):
     """The autocomplete entry for this street and number in this city; None when it is missing or ambiguous.
 
@@ -72,13 +86,13 @@ def pick_suggestion(texts, street, city, numbered=True):
     """
     number = re.findall(r"\d+", street)[-1:] if numbered else []
     in_city = [t for t in dict.fromkeys(texts)
-               if "\n" not in t and "," in t and norm(t.rsplit(",", 1)[1]) == norm(city)
-               and re.findall(r"\d+", t.split(",")[0])[-1:] == number]
-    scored = sorted(((SequenceMatcher(None, bare(t.split(",")[0]), bare(street)).ratio(), -t.count(","), t) for t in in_city), reverse=True)
+               if "\n" not in t and "," in t and norm(commune_of(t)) == norm(city)
+               and re.findall(r"\d+", street_of(t))[-1:] == number]
+    scored = sorted(((SequenceMatcher(None, bare(street_of(t)), bare(street)).ratio(), -t.count(","), t) for t in in_city), reverse=True)
     if not scored or scored[0][0] < 0.8:
         return None
     best = scored[0][2]
-    rivals = [s for s in scored[1:] if bare(s[2].split(",")[0]) != bare(best.split(",")[0])]
+    rivals = [s for s in scored[1:] if bare(street_of(s[2])) != bare(street_of(best))]
     if rivals and rivals[0][0] > scored[0][0] - 0.05:
         return None
     return best
@@ -153,7 +167,7 @@ def deliver_to(page, recipient):
         # its own suggestion can be «O'Higgins 450», which the same form then refuses: «Evita incluir símbolos».
         # Removing the symbols keeps the chosen place and its pin (observed 2026-11-21). The box takes the
         # suggestion a moment after the click.
-        chosen = pick.split(",")[0].strip()
+        chosen = street_of(pick)  # not exercised with an alias: the box is assumed to take the name after « - »
         for _ in range(20):
             if box.input_value() == chosen:
                 break
