@@ -122,7 +122,8 @@ def choose_quantity(page, units):
 def deliver_to(page, recipient):
     """Select the recipient's address in the checkout, adding it to the account when it is new. Returns the street shown."""
     street = recipient["street"]
-    page.get_by_text("Cambiar dirección").click()
+    # the delivery block loads after the rest of the review; a slow connection took more than 20 s (observed 2026-12-07)
+    page.get_by_text("Cambiar dirección").click(timeout=60000)
     add = page.get_by_text("Agregar nueva dirección")
     add.wait_for()
     # a run stopped after saving the address leaves it in the account: reuse it instead of piling up copies.
@@ -172,6 +173,13 @@ def deliver_to(page, recipient):
             if box.input_value() == chosen:
                 break
             page.wait_for_timeout(250)
+        # on a slow connection the region and commune fill seconds after the street; «Guardar» before that is
+        # refused with «Debes seleccionar una opción» (observed 2026-12-07)
+        unset = page.get_by_text("Selecciona una región")
+        for _ in range(60):
+            if not unset.count() or not unset.first.is_visible():
+                break
+            page.wait_for_timeout(250)
         place = without_symbols(chosen)
         if place != chosen:
             box.fill(place)
@@ -188,7 +196,8 @@ def deliver_to(page, recipient):
         # a field the form refuses shows red helper text under it (observed 2026-11-21)
         review = page.get_by_text("Revisa la dirección")
         refused = page.locator("#address-form .andes-ui-typography--color-negative")
-        review.or_(refused).first.wait_for()
+        # a slow connection took more than the default 20 s to open the map after «Guardar» (observed 2026-12-07)
+        review.or_(refused).first.wait_for(timeout=60000)
         if not review.is_visible():
             raise OrderProblem("address_form_refused", message=" ".join(refused.all_inner_texts()))
         # an edited street opens «Verifica que los datos de tu dirección sean correctos» over the map, with
@@ -217,11 +226,17 @@ def deliver_to(page, recipient):
     if "extra-info" in page.url:
         # the place type is mandatory to save; a company name on the order (not a RUT) means a workplace
         kind = "Un lugar de trabajo" if recipient["workplace"] else "Una vivienda"
-        page.get_by_role("radio", name=re.compile(kind)).check()  # the input covers its label text
+        place_kind = page.get_by_role("radio", name=re.compile(kind))  # the input covers its label text
         if recipient["notes"]:
             # «Las indicaciones no deben incluir caracteres como <> @ [ ] # o $», and it refused «·» too (observed 2026-11-21)
             notes = " ".join(re.sub(r"[^\w\s.,-]", " ", recipient["notes"]).split())
             page.get_by_placeholder(re.compile("Entre calles")).fill(notes[:255])
+        # checked last and confirmed: on a slow connection the page re-rendered and dropped it (observed 2026-12-07)
+        for _ in range(5):
+            place_kind.check()
+            page.wait_for_timeout(1000)
+            if place_kind.is_checked():
+                break
         page.get_by_text("Guardar", exact=True).first.click()
         done = page.get_by_text("Finaliza tu compra")
         refused = page.locator(".andes-ui-typography--color-negative")
