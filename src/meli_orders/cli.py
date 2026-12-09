@@ -286,10 +286,13 @@ def _latest(results):
 
 
 def cmd_run(args):
+    if args.only_configured and not args.order:
+        sys.exit("--only-configured needs --order")
     interactive = sys.stdin.isatty() and not args.json
     approve, everything = args.approve, []
     while True:
-        results = run(args.store, only=args.order, dry_run=args.dry_run, approve=approve, retry_manual=args.retry_manual)
+        results = run(args.store, only=args.order, dry_run=args.dry_run, approve=approve, retry_manual=args.retry_manual,
+                      only_configured=args.only_configured)
         everything += results
         waiting = next((r for r in results if r["result"] == "needs_approval"), None)
         if not (waiting and interactive):
@@ -337,7 +340,9 @@ def build():
             (("--order",), {"help": "only this order, e.g. '#1234'"}),
             (("--dry-run",), {"action": "store_true", "help": "stop on the payment screen of the first order, pay nothing, change nothing"}),
             (("--approve",), {"metavar": "ORDER", "help": "pay this order, whose purchase the user has just approved"}),
-            (("--retry-manual",), {"action": "store_true", "help": "also try the orders flagged for manual review"}))
+            (("--retry-manual",), {"action": "store_true", "help": "also try the orders flagged for manual review"}),
+            (("--only-configured",), {"action": "store_true", "help": "with --order: buy only the configured product of a mixed order "
+                                      "and fulfil the whole order (the user buys the other lines)"}))
 
     stores = commands.add_parser("store", help="connect a store").add_subparsers(dest="action", required=True)
     command(stores, "list", cmd_store_list)

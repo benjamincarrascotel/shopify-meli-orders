@@ -32,11 +32,18 @@ applies and what to ask first. Run commands as `uv run meli-orders ...` from the
 - Never fulfil an order by hand to "fix" a run. An order is fulfilled only by a confirmed purchase.
 - `local/` holds store configuration, the purchase ledger and logged-in browser sessions. Never commit,
   copy, print or upload anything from it. Do not paste customer names, addresses or phones into files in git.
+- The repository is public. Nothing committed (code, comments, docstrings, tests, skills, commit messages)
+  may name the user's stores, their products, the sellers bought from, or any real order, customer, street
+  and number, RUT or phone, even as an example of what was observed. Use made-up examples; describe a real
+  case in general terms ("a common street listed other communes first").
 
 ## Changing the code
 
 - Everything in the repository is English: code, comments, documentation, skills, commit messages. Texts shown
   to the user live in `src/meli_orders/locales/` in every supported language, with the same keys.
+  Comments and docstrings are English only: do not quote Spanish screen labels or Spanish address examples
+  in them, describe them in English instead. Spanish belongs only in `locales/`, in string literals the code
+  must match (locators, regexes) and in test data.
 - The integrity rules are stated at the top of [`src/meli_orders/run.py`](src/meli_orders/run.py) and in the
   README. A change must keep them, and `tests/test_run.py` checks the order of writes to Shopify.
 - Screens are located by their visible labels. When Mercado Libre changes one, fix the locator in

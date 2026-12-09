@@ -27,6 +27,10 @@ class ListingProblem(Stop):
 KM = re.compile(r"\bkm\.?\s*\d+(?:[.,]\d+)?", re.I)
 
 
+# a street the customer says has no number, written out in Spanish or abbreviated as S/N
+NO_NUMBER = re.compile(r"\s*\b(?:sin\s+n[uú]mero|s/n)(?!\w)\.?\s*", re.I)
+
+
 def norm(text):
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return " ".join(plain.lower().split())
@@ -48,10 +52,14 @@ def split_address(line1, line2):
     apartment) moves to the notes. A word like «Torre» before the number is part of the street name.
     """
     lines = [line.strip() for line in (line1, line2) if line and line.strip()]
-    street = next((line for line in lines if re.search(r"\d", line)), None)
+    # a no-number marker names the street even when the other line has digits, such as a distance in metres
+    street = next((line for line in lines if NO_NUMBER.search(line)), None) or next((line for line in lines if re.search(r"\d", line)), None)
     if not street:
         raise OrderProblem("address_without_number")
     notes = [line for line in lines if line is not street]
+    if NO_NUMBER.search(street):
+        head, tail = NO_NUMBER.split(street, 1)
+        return head.strip(" ,.-#"), ", ".join(filter(None, [tail.strip(" ,.-")] + notes))
     extra = next((m for m in EXTRA.finditer(street) if re.search(r"\d+[a-z]?$", street[:m.start()].rstrip(" ,.-#"), re.I)), None)
     if extra:
         street, notes = street[:extra.start()].rstrip(" ,.-#"), [street[extra.start():].strip()] + notes
@@ -87,17 +95,19 @@ def recipient(order, site):
         "city": ship["city"],
         "notes": notes,
         "km": (KM.search(street) or [None])[0],
+        "no_number": not re.search(r"\d", street),
         "workplace": bool(ship.get("company")) and not is_rut(ship["company"]),
     }
 
 
-def plan(order, products, retry_manual=False):
+def plan(order, products, retry_manual=False, only_configured=False):
     """What to do with one open, paid, unfulfilled order.
 
     Returns {"action": "ignore"} for orders that are not ours to touch, {"action": "skip", "reason"}
     for orders waiting on the user, {"action": "manual", "reason"} for orders to flag in Shopify,
     or {"action": "buy", "product", "units"}. Orders flagged for manual review are skipped
-    unless retry_manual asks to try them again.
+    unless retry_manual asks to try them again. only_configured buys the configured product of a mixed order:
+    the user said they buy the other lines themselves, and the whole order is fulfilled afterwards.
     """
     tags = set(order.get("tags") or [])
     if order.get("test") or order.get("cancelledAt") or order.get("refunds") or TAG_PURCHASED in tags:
@@ -112,6 +122,8 @@ def plan(order, products, retry_manual=False):
         return {"action": "skip", "reason": "unconfirmed_payment"}
     if TAG_MANUAL in tags and not retry_manual:
         return {"action": "skip", "reason": "waiting_manual_review"}
+    if only_configured:
+        lines = ours
     product_ids = {numeric_id((line.get("product") or {}).get("id")) for line in lines}
     if len(ours) != len(lines) or len(product_ids) != 1:
         return {"action": "manual", "reason": "mixed_products"}

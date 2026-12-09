@@ -29,7 +29,7 @@ def exit_code(results):
     return EXIT_ERROR if any(r.get("fulfilled") is False for r in results) else EXIT_OK
 
 
-def run(slug, only=None, dry_run=False, approve=None, retry_manual=False):
+def run(slug, only=None, dry_run=False, approve=None, retry_manual=False, only_configured=False):
     """Buy every eligible order of the store. Returns one result dict per order touched."""
     store = config.store(slug)
     site = site_of(store["meli"]["site"])
@@ -38,7 +38,7 @@ def run(slug, only=None, dry_run=False, approve=None, retry_manual=False):
     for order in shopify.open_paid_orders(store["shopify"]["domain"]):
         if only and order["name"] != only:
             continue
-        decided = plan(order, products, retry_manual)
+        decided = plan(order, products, retry_manual, only_configured)
         if decided["action"] == "buy":
             todo.append((order, decided))
         elif decided["action"] == "manual":

@@ -136,3 +136,7 @@ still refused comes to you.
 
 They are skipped by later runs. After the user fixed the cause, run
 `uv run meli-orders run <store> --retry-manual --json`.
+
+An order with reason `mixed_products` (a configured product plus another one) is bought only when the user
+says they buy the other lines themselves: `uv run meli-orders run <store> --order '<order>' --retry-manual
+--only-configured --json` buys the configured product and fulfils the whole order.

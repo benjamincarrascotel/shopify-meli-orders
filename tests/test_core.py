@@ -42,7 +42,7 @@ def test_store_domain_is_taken_as_given_or_reported_missing(monkeypatch):
 
 def test_recipient_from_order():
     assert recipient(order(), CL) == {"name": "Ana Soto", "phone": "912345678", "street": "Los Aromos 1234",
-                                      "city": "Ñuñoa", "notes": "Casa", "km": None, "workplace": False}
+                                      "city": "Ñuñoa", "notes": "Casa", "km": None, "no_number": False, "workplace": False}
 
 
 def test_a_rut_in_the_company_field_is_not_a_workplace():
@@ -80,6 +80,8 @@ def test_plan_leaves_other_orders_alone():
 
 def test_plan_sends_doubtful_orders_to_the_user():
     assert plan(order(lines=((1, "100", "1"), (1, "999", "9"))), [PRODUCT]) == {"action": "manual", "reason": "mixed_products"}
+    mixed = plan(order(lines=((1, "100", "1"), (1, "999", "9"))), [PRODUCT], only_configured=True)
+    assert mixed["action"] == "buy" and mixed["units"] == 1
     assert plan(order(lines=((1, "100", "7"),)), [PRODUCT]) == {"action": "manual", "reason": "unknown_variant"}
     assert plan(order(tags=[TAG_CHECK]), [PRODUCT]) == {"action": "skip", "reason": "unconfirmed_payment"}
     assert plan(order(tags=[TAG_MANUAL]), [PRODUCT]) == {"action": "skip", "reason": "waiting_manual_review"}
@@ -143,6 +145,10 @@ def test_extras_after_the_number_go_to_the_notes():
     assert split_address("Avenida 21 de Mayo 550 Of. 3", None) == ("Avenida 21 de Mayo 550", "Of. 3")
     assert split_address("Pedro de Valdivia 88 4to piso", None) == ("Pedro de Valdivia 88", "4to piso")
     assert split_address("Camino La Torre 456", "Casa") == ("Camino La Torre 456", "Casa")
+    # «sin número» names the street even when the other line has digits
+    assert split_address("Los Castaños sin número sector Norte", "a 200 metros del cruce") == (
+        "Los Castaños", "sector Norte, a 200 metros del cruce")
+    assert split_address("Los Robles S/N", None) == ("Los Robles", "")
 
 
 def test_suggestion_tolerates_symbols_and_spelling_but_not_another_number():
@@ -262,6 +268,8 @@ def test_google_maps_counts_only_with_the_customers_street_number_and_commune(mo
     monkeypatch.setattr(geocode, "google", lambda *a: found)
     assert geocode.check(who, site("MLC"), page=object()) == {**who, "street": "Santa Rosa 912"}
     assert geocode.check(who, site("MLC")) == who  # no browser, no Google
+    sn = {"street": "Los Castaños", "city": "Molina", "notes": "", "no_number": True}
+    assert geocode.check(sn, site("MLC"), page=object()) is sn  # no number to look up
     other = geocode.from_google("https://www.google.com/maps/place/Alcald%C3%ADa+450,+8990524+Santiago,+Lo+Prado,+Regi%C3%B3n+Metropolitana,+Chile/@-33.4,-70.7,17z")
     monkeypatch.setattr(geocode, "google", lambda *a: other)
     acacias = {"street": "Las Acacias 450", "city": "Lo Prado", "notes": ""}
@@ -302,3 +310,8 @@ def test_payment_options_are_told_apart_by_id_and_label():
     assert method_kind("3141", "Visa Débito ****1234") == "debit"
     assert method_kind("2718", "Mastercard Crédito ****9876") == "credit"
     assert method_kind("1618", "Tarjeta Cencosud ****1111") == "other"
+
+
+def test_untyped_ignores_the_road_type():
+    from meli_orders.meli.checkout import untyped
+    assert untyped("Avenida Las Acacias 450, Lo Prado") in untyped("Las Acacias 450, Lo Prado, Región Metropolitana")

@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
+from ..geocode import ROAD_TYPES
 from ..orders import KM, ListingProblem, OrderProblem, Stop, norm
 
 AMOUNT = r"\$\s*([\d.]+(?:,\d+)?)"
@@ -59,6 +60,12 @@ def without_symbols(text):
 def bare(text):
     """Lowercase, without accents or symbols: «O'Higgins 450» -> «ohiggins 450»."""
     return without_symbols(norm(text))
+
+
+def untyped(text):
+    """Normalized, without road types: the autocomplete offered a street with its road type and the map label
+    under it left the road type out (observed 2026-12-08)."""
+    return " ".join(w for w in norm(text).split() if w not in ROAD_TYPES)
 
 
 def street_of(suggestion):
@@ -147,14 +154,23 @@ def deliver_to(page, recipient):
             return page.get_by_text(shown).all_inner_texts()
 
         city = recipient["city"]
-        number = re.compile(re.findall(r"\d+", street)[-1])
-        pick = pick_suggestion(offered(street, number), street, city)
-        if not pick:
-            # a common street lists five other communes first: «Santa Rosa 912» showed Buin, Recoleta,
-            # Rancagua, Villa Alemana and Puerto Montt, not Bulnes; «Santa Rosa 912, Bulnes» found it (observed 2026-11-30).
-            pick = pick_suggestion(offered(f"{street}, {city}", number), street, city)
         km = recipient.get("km")
-        if not pick and km:
+        sn = recipient.get("no_number")
+        if sn:
+            # the customer wrote that the street has no number: find it by name in its commune and tick the no-number box (observed 2026-12-08)
+            in_city = re.compile(re.escape(city), re.I)
+            pick = (pick_suggestion(offered(street, in_city), street, city, numbered=False)
+                    or pick_suggestion(offered(f"{street}, {city}", in_city), street, city, numbered=False))
+        else:
+            number = re.compile(re.findall(r"\d+", street)[-1])
+            pick = pick_suggestion(offered(street, number), street, city)
+        if not pick and not sn:
+            # a common street can list five other communes before the customer's; typing the street
+            # followed by the commune found it (observed 2026-11-30)
+            pick = pick_suggestion(offered(f"{street}, {city}", number), street, city)
+        if sn:
+            km = None
+        elif not pick and km:
             # a road the autocomplete does not know at that kilometre: the road alone, «La calle no tiene
             # número», and the kilometre in the apartment field (observed 2026-11-29: shown as «<road> SN, km N»)
             road = KM.sub("", street).strip(" ,.-")
@@ -184,8 +200,9 @@ def deliver_to(page, recipient):
         if place != chosen:
             box.fill(place)
         no_number = page.get_by_role("checkbox", name="La calle no tiene número")
-        if km:
+        if km or sn:
             no_number.check()
+        if km:
             page.get_by_role("textbox", name=re.compile("Departamento|Depto|Piso", re.I)).first.fill(km)
         elif no_number.count() and no_number.is_checked():  # left checked by a draft, it saves the number as «SN»
             no_number.uncheck()
@@ -208,14 +225,16 @@ def deliver_to(page, recipient):
         except Exception:
             split = None  # an address taken as suggested goes straight to the map
         if split:
-            if not km and split.locator("#streetNumber").input_value().strip() != re.findall(r"\d+", place)[-1]:
+            if not (km or sn) and split.locator("#streetNumber").input_value().strip() != re.findall(r"\d+", place)[-1]:
                 raise OrderProblem("map_shows_other_address")
+            if sn:  # the dialog asks for a number again, with its own no-number box (observed 2026-12-08)
+                split.get_by_role("checkbox").first.check(force=True)
             split.get_by_text("Continuar", exact=True).click()
             split.wait_for(state="hidden")
         # without a number the label may add «S/N» between street and commune (observed 2026-11-29)
-        shown = [norm(place), norm(recipient["city"])] if km else [norm(f"{place}, {recipient['city']}")]
+        shown = [untyped(place), untyped(recipient["city"])] if km or sn else [untyped(f"{place}, {recipient['city']}")]
         for _ in range(20):  # the label under the map settles after the confirmation
-            if all(s in norm(page.inner_text("body")) for s in shown):
+            if all(s in untyped(page.inner_text("body")) for s in shown):
                 break
             page.wait_for_timeout(250)
         else:
@@ -227,15 +246,17 @@ def deliver_to(page, recipient):
         # the place type is mandatory to save; a company name on the order (not a RUT) means a workplace
         kind = "Un lugar de trabajo" if recipient["workplace"] else "Una vivienda"
         place_kind = page.get_by_role("radio", name=re.compile(kind))  # the input covers its label text
-        if recipient["notes"]:
-            # «Las indicaciones no deben incluir caracteres como <> @ [ ] # o $», and it refused «·» too (observed 2026-11-21)
-            notes = " ".join(re.sub(r"[^\w\s.,-]", " ", recipient["notes"]).split())
-            page.get_by_placeholder(re.compile("Entre calles")).fill(notes[:255])
-        # checked last and confirmed: on a slow connection the page re-rendered and dropped it (observed 2026-12-07)
+        # the delivery notes field refuses symbols such as <> @ [ ] # $ and the middle dot (observed 2026-11-21)
+        notes = " ".join(re.sub(r"[^\w\s.,-]", " ", recipient["notes"] or "").split())[:255]
+        box = page.get_by_placeholder(re.compile("Entre calles"))
+        # both confirmed: on a slow connection the page re-rendered and dropped the place type (observed 2026-12-07)
+        # and the delivery notes (observed 2026-12-08)
         for _ in range(5):
             place_kind.check()
+            if notes and box.input_value() != notes:
+                box.fill(notes)
             page.wait_for_timeout(1000)
-            if place_kind.is_checked():
+            if place_kind.is_checked() and box.input_value() == notes:
                 break
         page.get_by_text("Guardar", exact=True).first.click()
         done = page.get_by_text("Finaliza tu compra")
@@ -246,7 +267,7 @@ def deliver_to(page, recipient):
     # the review drops accents and «ñ»: «Ñuñoa 100» shows as «Nunoa 100» (observed 2026-11-26)
     page.get_by_text("Finaliza tu compra").first.wait_for()
     for _ in range(20):
-        if norm(place) in norm(page.inner_text("body")):
+        if untyped(place) in untyped(page.inner_text("body")):
             break
         page.wait_for_timeout(250)
     else:

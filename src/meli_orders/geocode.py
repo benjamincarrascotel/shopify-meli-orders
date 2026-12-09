@@ -114,6 +114,8 @@ def google(page, street, city, country):
 
 def check(who, site, page=None):
     """The recipient with the street OpenStreetMap, or else Google Maps, knows; unchanged when neither does."""
+    if who.get("no_number"):  # the maps correct a street by its number; without one it goes as the customer wrote it
+        return who
     fixed = corrected(who, lookup(who["street"], who["city"], site["tld"].split(".")[-1]))
     if fixed is not who or page is None or KM.search(who["street"]):
         return fixed
