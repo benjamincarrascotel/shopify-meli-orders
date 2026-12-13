@@ -142,15 +142,6 @@ def test_balance_must_cover_everything_pending_before_the_first_purchase(world):
     assert ("pay",) not in world["calls"]
 
 
-def test_daily_cap_stops_the_run(world):
-    store = config.store("demo")
-    store["limits"]["daily_cap"] = 15000
-    config.save_store(store)
-    ledger.append("demo", order="#1", result="purchased", total=9000)
-    results = run_module.run("demo")
-    assert results[0]["reason"] == "daily_cap" and world["calls"] == []
-
-
 def test_dry_run_changes_nothing(world):
     world["orders"] = [order("#10"), order("#11", lines=((1, "100", "1"), (1, "999", "9")))]
     results = run_module.run("demo", dry_run=True)

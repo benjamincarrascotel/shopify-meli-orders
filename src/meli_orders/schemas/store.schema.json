@@ -47,9 +47,8 @@
     "limits": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["daily_cap", "currency"],
+      "required": ["currency"],
       "properties": {
-        "daily_cap": { "description": "Most the store may spend per day; null for no cap.", "type": ["number", "null"], "exclusiveMinimum": 0 },
         "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
       }
     },

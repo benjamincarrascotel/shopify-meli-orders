@@ -29,6 +29,11 @@ applies and what to ask first. Run commands as `uv run meli-orders ...` from the
   the figures of that purchase, do not edit order tags to force a retry unless the user says so.
 - An address Mercado Libre does not recognize is corrected in Shopify without asking, only as
   [purchase-run](skills/purchase-run/SKILL.md) describes (90 % confidence, at most two tries), and reported afterwards.
+- When an order stays in manual review because the address is wrong, incomplete or cannot be found, always
+  hand the user, unasked, two ready-to-send messages for the customer in the user's language: one for
+  WhatsApp and one for email (with a subject). They ask for the street or road with number or kilometre,
+  a reference to find the house, or another address in the same commune. Write them as plain text the user
+  can copy as is: no `>` quote, no list or code markers and no indentation in front of the lines.
 - Never fulfil an order by hand to "fix" a run. An order is fulfilled only by a confirmed purchase.
 - `local/` holds store configuration, the purchase ledger and logged-in browser sessions. Never commit,
   copy, print or upload anything from it. Do not paste customer names, addresses or phones into files in git.

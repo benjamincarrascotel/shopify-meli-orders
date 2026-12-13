@@ -12,7 +12,7 @@ description: >-
 ## Before
 
 `uv run meli-orders status <store>` shows, without opening a browser, each pending order and what a run
-would do with it, the products and their approval mode, the daily cap and what was spent today. If there
+would do with it, the products and their approval mode, and what was spent today. If there
 is more than one store and the user named none, ask which.
 
 **Read `unconfigured` before saying there is nothing to buy.** It lists paid, open, unfulfilled orders whose
@@ -42,7 +42,7 @@ nothing and writes nothing. The output is `{store, results, exit_code}`; act on 
 | 0 | Everything eligible was bought and fulfilled, or there was nothing | Report the results |
 | 20 | A result has `"result": "needs_approval"` | Show its figures and ask; see below |
 | 10 | Some results are `"manual"` | Report each order with its `text`; the order is tagged `mercadolibre-manual` and untouched otherwise |
-| 30 | A result is `"stopped"` (daily cap, balance or payment method) | Report its `text`; nothing more is bought until the user acts. For a payment reason see «Payment method» |
+| 30 | A result is `"stopped"` (balance or payment method) | Report its `text`; nothing more is bought until the user acts. For a payment reason see «Payment method» |
 | 1 | An error, or `"unconfirmed"` | See "Unconfirmed payment" |
 
 ### Approval

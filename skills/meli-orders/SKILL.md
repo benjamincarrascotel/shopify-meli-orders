@@ -38,7 +38,7 @@ site, has never been run end to end, and go on.
 | The user wants | Skill |
 |---|---|
 | First-time setup, "is everything installed" | [setup](../setup/SKILL.md), then store-connect, then product-config |
-| Another store, a new Mercado Libre login, a daily cap | [store-connect](../store-connect/SKILL.md) |
+| Another store, a new Mercado Libre login | [store-connect](../store-connect/SKILL.md) |
 | A new product, other listings, other caps, automatic or ask-every-time | [product-config](../product-config/SKILL.md) |
 | Today's purchases, a specific order, why an order was not bought | [purchase-run](../purchase-run/SKILL.md) |
 
@@ -48,4 +48,4 @@ site, has never been run end to end, and go on.
 - The request could mean two things (configure a product or buy now): ask.
 - Anything that spends money needs figures the user has seen. Never approve a purchase on their behalf.
 - Never invent a setting. A limit, an amount or a choice the user did not give is asked, and a "no" means
-  none: the only spending limit that exists is the store's optional daily cap.
+  none: there is no spending limit.

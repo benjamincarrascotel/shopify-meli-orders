@@ -2,8 +2,8 @@
 name: store-connect
 description: >-
   Connects one Shopify store and the Mercado Libre account that will buy for it: authorizes the store,
-  opens the store's isolated browser for the Mercado Libre login, and records the daily spending cap. Use
-  for the first store, for an additional store, when a session expired, or to change the daily cap.
+  opens the store's isolated browser for the Mercado Libre login, and chooses how it pays. Use for the
+  first store, for an additional store, or when a session expired.
 ---
 
 # Connect a store
@@ -20,8 +20,6 @@ user's default browser on Windows and Linux; say which one before it opens.
    it, tell the user where it is: Shopify admin → Settings → Domains, the entry ending in `.myshopify.com`.
 2. A short name for it (lowercase, digits and hyphens), used in every command.
 3. The Mercado Libre country. Only Chile (`MLC`) has been run; say so if they pick another.
-4. Whether they want a daily spending cap for this store, and how much. It is optional: it protects
-   against a mistake that would trigger many purchases.
 
 ## Steps
 
@@ -46,8 +44,7 @@ user's default browser on Windows and Linux; say which one before it opens.
      cuotas and add `--installments N`. That number is used on every purchase until they change it.
      Tell them: if Mercado Libre asks for the card's security code, the run waits about 5 minutes for them to
      type it in the window, and the code is never stored.
-4. **Daily cap.** `uv run meli-orders store limits <store> --daily-cap <amount>` or `--daily-cap none`.
-5. **Verify.** `uv run meli-orders doctor`: the store's `shopify access` and `mercado libre account` pass.
+4. **Verify.** `uv run meli-orders doctor`: the store's `shopify access` and `mercado libre account` pass.
 
 Then continue with [product-config](../product-config/SKILL.md).
 

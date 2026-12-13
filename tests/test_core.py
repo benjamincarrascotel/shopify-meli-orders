@@ -8,7 +8,7 @@ import pytest
 
 from conftest import PRODUCT, order
 from meli_orders import config, geocode, ledger, messages
-from meli_orders.meli.checkout import duplicate_of, money, parse_review, pick_suggestion, purchase_id_of
+from meli_orders.meli.checkout import duplicate_of, money, parse_review, pick_suggestion, purchase_id_of, region_option
 from meli_orders.meli.site import site
 from meli_orders.orders import OrderProblem, Stop, TAG_CHECK, TAG_MANUAL, TAG_PURCHASED, estimate, local_phone, plan, recipient, split_address
 from meli_orders.run import EXIT_APPROVAL, EXIT_ERROR, EXIT_LIMIT, EXIT_MANUAL, EXIT_OK, exit_code
@@ -87,6 +87,13 @@ def test_plan_sends_doubtful_orders_to_the_user():
     assert plan(order(tags=[TAG_MANUAL]), [PRODUCT]) == {"action": "skip", "reason": "waiting_manual_review"}
     assert plan(order(tags=[TAG_MANUAL]), [PRODUCT], retry_manual=True)["action"] == "buy"
     assert plan(order(), [PRODUCT | {"status": "paused"}]) == {"action": "skip", "reason": "product_paused"}
+
+
+def test_a_tip_is_not_a_second_product():
+    from meli_orders.shopify import drop_tips
+    tipped = order()
+    tipped["lineItems"]["nodes"].append({"quantity": 1, "title": "Tip", "requiresShipping": False, "product": None, "variant": None})
+    assert plan(drop_tips(tipped), [PRODUCT])["action"] == "buy"
 
 
 def test_estimate_uses_the_verified_checkout():
@@ -221,7 +228,7 @@ def test_nothing_under_local_is_tracked_by_git():
 def test_openstreetmap_corrects_the_street_only_with_the_same_number_in_the_same_commune():
     who = {"street": "Los Aromos 1234 villa los pinos", "city": "Ñuñoa", "notes": "Casa"}
     found = {"house_number": "1234", "road": "Los Aromos", "neighbourhood": "Villa Los Pinos", "suburb": "Ñuñoa", "city": "Santiago"}
-    assert geocode.corrected(who, found) == {"street": "Los Aromos 1234", "city": "Ñuñoa", "notes": "villa los pinos, Casa"}
+    assert geocode.corrected(who, found) == {"street": "Los Aromos 1234", "city": "Ñuñoa", "notes": "villa los pinos, Casa", "map": ""}
     assert geocode.corrected(who, {**found, "house_number": "1235"}) == who
     assert geocode.corrected(who, {**found, "suburb": "Macul"}) == who
     assert geocode.corrected(who, None) == who
@@ -251,7 +258,8 @@ def test_captcha_wall_waits_for_a_person_then_stops():
 def test_openstreetmap_keeps_the_customers_number_on_a_street_it_knows_without_numbers():
     who = {"street": "Las Acacias 450 Lo Prado", "city": "Lo Prado", "notes": ""}
     road = {"road": "Avenida Las Acacias", "town": "Villa Azul", "display_name": "Avenida Las Acacias, Villa Azul, Lo Prado, Chile"}
-    assert geocode.corrected(who, road) == {"street": "Avenida Las Acacias 450", "city": "Lo Prado", "notes": "Lo Prado"}
+    assert geocode.corrected(who, road) == {"street": "Avenida Las Acacias 450", "city": "Lo Prado", "notes": "Lo Prado",
+                                            "map": road["display_name"]}
     assert geocode.corrected(who, {**road, "road": "Avenida Las Salinas"}) == who
     assert geocode.corrected({**who, "street": "450"}, road) == {**who, "street": "450"}
     rural = {"street": "Las Vertientes km 12", "city": "Pirque", "notes": ""}
@@ -266,7 +274,7 @@ def test_google_maps_counts_only_with_the_customers_street_number_and_commune(mo
     who = {"street": "Calle Santa RosÁ 912", "city": "Bulnes", "notes": "205"}
     monkeypatch.setattr(geocode, "lookup", lambda *a: None)
     monkeypatch.setattr(geocode, "google", lambda *a: found)
-    assert geocode.check(who, site("MLC"), page=object()) == {**who, "street": "Santa Rosa 912"}
+    assert geocode.check(who, site("MLC"), page=object()) == {**who, "street": "Santa Rosa 912", "map": "Bulnes, Ñuble, Chile"}
     assert geocode.check(who, site("MLC")) == who  # no browser, no Google
     sn = {"street": "Los Castaños", "city": "Molina", "notes": "", "no_number": True}
     assert geocode.check(sn, site("MLC"), page=object()) is sn  # no number to look up
@@ -315,3 +323,14 @@ def test_payment_options_are_told_apart_by_id_and_label():
 def test_untyped_ignores_the_road_type():
     from meli_orders.meli.checkout import untyped
     assert untyped("Avenida Las Acacias 450, Lo Prado") in untyped("Las Acacias 450, Lo Prado, Región Metropolitana")
+
+
+def test_a_street_typed_by_hand_takes_the_region_the_map_names():
+    regions = ["Bío-Bío", "Valparaíso", "Libertador General Bernardo O'Higgins", "La Araucanía", "Los Lagos", "Los Ríos",
+               "Ñuble", "Región Metropolitana de Santiago"]
+    assert region_option(regions, "Calle Uno, Villa Sur, Lautaro, Provincia de Cautín, Región de la Araucanía, Chile") == "La Araucanía"
+    assert region_option(regions, "Bulnes, Ñuble, Chile") == "Ñuble"
+    assert region_option(regions, "Calle Dos, Los Ángeles, Provincia de Biobío, Región del Biobío, Chile") == "Bío-Bío"
+    assert region_option(regions, "Pasaje Tres, Ñuñoa, Región Metropolitana de Santiago, Chile") == "Región Metropolitana de Santiago"
+    assert region_option(regions, "Calle Cuatro, Rancagua, Región del Libertador General Bernardo O'Higgins, Chile") == "Libertador General Bernardo O'Higgins"
+    assert region_option(regions, "Calle Cinco, Chile") is None

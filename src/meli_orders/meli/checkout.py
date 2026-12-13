@@ -105,6 +105,34 @@ def pick_suggestion(texts, street, city, numbered=True):
     return best
 
 
+def region_option(options, place):
+    """The region in the form's list that the map's full address names: «La Araucanía» for «…, Victoria,
+    Provincia de Malleco, Región de la Araucanía, Chile». None when no option, or more than one, is named."""
+    squash = lambda text: re.sub(r"\W", "", norm(text))
+    named = [o for o in options if squash(o) and squash(o) in squash(place)]
+    return named[0] if len(named) == 1 else None
+
+
+def enter_manually(page, box, place, city, map_place):
+    """Type the street as written and choose region and commune from the form's lists, for a street a map
+    confirmed in the commune but the autocomplete does not know. The autocomplete then offers only «Ingresar
+    dirección manualmente»; the street box keeps the text and the region and commune become dropdowns
+    (observed 2026-12-10). The confirmation after «Guardar» is handled in deliver_to; the payment after it is not exercised."""
+    page.get_by_text("Ingresar dirección manualmente").click()
+    box.fill(place)
+    # by its label: a draft of an earlier attempt leaves a region chosen and the placeholder gone (observed 2026-12-10)
+    page.get_by_label("Región", exact=True).first.click()
+    region = region_option(page.get_by_role("option").all_inner_texts(), map_place)
+    if not region:
+        raise OrderProblem("address_not_found", street=place, city=city)
+    page.get_by_role("option", name=region, exact=True).click()
+    page.get_by_label("Comuna").first.click()
+    commune = [o for o in page.get_by_role("option").all_inner_texts() if norm(o) == norm(city)]
+    if not commune:
+        raise OrderProblem("address_not_found", street=place, city=city)
+    page.get_by_role("option", name=commune[0], exact=True).click()
+
+
 def selected_variations(page):
     """{'Color': 'Marrón'}: the options selected in the listing's pickers. The description is ignored on purpose."""
     titles = page.locator(".ui-pdp-outside_variations__picker p, .ui-pdp-variations__picker p").all_inner_texts()
@@ -177,28 +205,35 @@ def deliver_to(page, recipient):
             pick = pick_suggestion(offered(road, re.compile(re.escape(road), re.I)), road, city, numbered=False)
         else:
             km = None  # the kilometre was taken as the number
-        if not pick:
+        by_hand = False
+        if pick:
+            # the list item, not its text: clicking the text copies it without selecting the place (observed 2026-11-21)
+            page.get_by_text(pick, exact=True).first.locator("xpath=ancestor::li[1]").click()
+            # its own suggestion can be «O'Higgins 450», which the same form then refuses: «Evita incluir símbolos».
+            # Removing the symbols keeps the chosen place and its pin (observed 2026-11-21). The box takes the
+            # suggestion a moment after the click.
+            chosen = street_of(pick)  # not exercised with an alias: the box is assumed to take the name after « - »
+            for _ in range(20):
+                if box.input_value() == chosen:
+                    break
+                page.wait_for_timeout(250)
+            # on a slow connection the region and commune fill seconds after the street; «Guardar» before that is
+            # refused with «Debes seleccionar una opción» (observed 2026-12-07)
+            unset = page.get_by_text("Selecciona una región")
+            for _ in range(60):
+                if not unset.count() or not unset.first.is_visible():
+                    break
+                page.wait_for_timeout(250)
+            place = without_symbols(chosen)
+            if place != chosen:
+                box.fill(place)
+        elif recipient.get("map") and not km and not sn:
+            # only a street a map confirmed in this commune is typed without a suggestion. Not a road by its
+            # kilometre: typed by hand, the pin falls on the commune's centre, kilometres away (observed 2026-12-12)
+            place, by_hand = without_symbols(street), True
+            enter_manually(page, box, place, city, recipient["map"])
+        else:
             raise OrderProblem("address_not_found", street=street, city=city)
-        # the list item, not its text: clicking the text copies it without selecting the place (observed 2026-11-21)
-        page.get_by_text(pick, exact=True).first.locator("xpath=ancestor::li[1]").click()
-        # its own suggestion can be «O'Higgins 450», which the same form then refuses: «Evita incluir símbolos».
-        # Removing the symbols keeps the chosen place and its pin (observed 2026-11-21). The box takes the
-        # suggestion a moment after the click.
-        chosen = street_of(pick)  # not exercised with an alias: the box is assumed to take the name after « - »
-        for _ in range(20):
-            if box.input_value() == chosen:
-                break
-            page.wait_for_timeout(250)
-        # on a slow connection the region and commune fill seconds after the street; «Guardar» before that is
-        # refused with «Debes seleccionar una opción» (observed 2026-12-07)
-        unset = page.get_by_text("Selecciona una región")
-        for _ in range(60):
-            if not unset.count() or not unset.first.is_visible():
-                break
-            page.wait_for_timeout(250)
-        place = without_symbols(chosen)
-        if place != chosen:
-            box.fill(place)
         no_number = page.get_by_role("checkbox", name="La calle no tiene número")
         if km or sn:
             no_number.check()
@@ -225,7 +260,12 @@ def deliver_to(page, recipient):
         except Exception:
             split = None  # an address taken as suggested goes straight to the map
         if split:
-            if not (km or sn) and split.locator("#streetNumber").input_value().strip() != re.findall(r"\d+", place)[-1]:
+            number = re.findall(r"\d+", place)[-1] if not (km or sn) else None
+            if number and by_hand and not split.locator("#streetNumber").input_value().strip():
+                # a hand-typed street comes back whole («Street 123, Commune») with the number empty (observed 2026-12-10)
+                split.locator("#streetName").fill(place[:place.rindex(number)].strip())
+                split.locator("#streetNumber").fill(number)
+            if number and split.locator("#streetNumber").input_value().strip() != number:
                 raise OrderProblem("map_shows_other_address")
             if sn:  # the dialog asks for a number again, with its own no-number box (observed 2026-12-08)
                 split.get_by_role("checkbox").first.check(force=True)

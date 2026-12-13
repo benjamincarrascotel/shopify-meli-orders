@@ -26,7 +26,7 @@ SCOPES = [
 
 ORDERS = """query($q: String!) { orders(first: 100, query: $q, sortKey: CREATED_AT) { nodes {
   id name note tags test cancelledAt phone refunds { id }
-  lineItems(first: 20) { nodes { quantity title product { id handle } variant { id } } }
+  lineItems(first: 20) { nodes { quantity title requiresShipping product { id handle } variant { id } } }
   shippingAddress { name company address1 address2 city phone } } } }"""
 
 PRODUCTS = """{ products(first: 100, query: "status:active") { nodes {
@@ -137,7 +137,17 @@ def active_products(domain):
 
 
 def open_paid_orders(domain):
-    return gql(domain, ORDERS, {"q": "fulfillment_status:unfulfilled financial_status:paid status:open"})["orders"]["nodes"]
+    orders = gql(domain, ORDERS, {"q": "fulfillment_status:unfulfilled financial_status:paid status:open"})["orders"]["nodes"]
+    for order in orders:
+        drop_tips(order)
+    return orders
+
+
+def drop_tips(order):
+    """A tip is a line with no product and nothing to ship; it is not a second product of the order."""
+    items = order["lineItems"]
+    items["nodes"] = [line for line in items["nodes"] if line.get("product") or line.get("requiresShipping", True)]
+    return order
 
 
 def _tags(domain, order_id, mutation, tag):
@@ -173,7 +183,8 @@ def update_shipping_address(domain, order, address1, address2, city=None):
     query = "mutation($input: OrderInput!) { orderUpdate(input: $input) { userErrors { message } } }"
     _done(gql(domain, query, {"input": {"id": order["id"], "shippingAddress": address}}, mutate=True)["orderUpdate"])
     order["shippingAddress"] = {**ship, **new}
-    append_note(domain, order, t("note.address_corrected", before=before))
+    after = ", ".join(filter(None, [address.get("address1"), address.get("address2"), address.get("city")]))
+    append_note(domain, order, t("note.address_corrected", before=before, after=after))
 
 
 def fulfill(domain, order_id):

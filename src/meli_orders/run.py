@@ -1,4 +1,4 @@
-"""One purchase run for a store: approvals, the balance, the optional daily cap, and the order of steps
+"""One purchase run for a store: approvals, the balance, and the order of steps
 that keeps Shopify truthful. There is no price or shipping cap: the cost is what the listing and the
 delivery cost that day, shown to the user on the first purchase.
 
@@ -114,10 +114,6 @@ def _prepare(page, store, site, order, decided, later, files, dry_run, approve):
     """Reach the review screen and decide: stop, ask the user, or 'ready' to pay. Nothing is paid here."""
     slug = store["slug"]
     product, units, name = decided["product"], decided["units"], order["name"]
-    daily = store["limits"]["daily_cap"]
-    spent = ledger.spent_today(slug)
-    if daily is not None and spent + estimate(product, units) > daily:
-        return _stopped(order, "daily_cap", cap=daily, spent=spent)
     who = geocode.check(recipient(order, site), site, page)
 
     # purchases this tool made for other orders: the only ones a «compra igual» warning may point at

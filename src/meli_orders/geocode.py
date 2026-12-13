@@ -83,7 +83,8 @@ def corrected(who, found):
     elif not _same_road(_name(who["street"]), found["road"]):
         return who
     notes = ", ".join(part for part in (after, who.get("notes")) if part)
-    return {**who, "street": f"{found['road']} {number}", "notes": notes}
+    # «map»: the map's full address, which confirms the street in the commune and names its region
+    return {**who, "street": f"{found['road']} {number}", "notes": notes, "map": found.get("display_name", "")}
 
 
 def from_google(url):

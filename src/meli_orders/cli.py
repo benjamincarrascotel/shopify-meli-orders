@@ -64,7 +64,7 @@ def cmd_store_add(args):
     show(config.save_store({
         "meli": {"site": args.site, "account": None, "logged_in_at": None},
         "payment": {"method": "account_money"},
-        "limits": {"daily_cap": None, "currency": info["currencyCode"]},
+        "limits": {"currency": info["currencyCode"]},
         **existing,
         "slug": args.store, "name": info["name"],
         "shopify": {"domain": info["myshopifyDomain"], "authorized_at": config.now()},
@@ -74,12 +74,6 @@ def cmd_store_add(args):
 def cmd_store_login(args):
     print(t("login.open"), flush=True)
     print(t("login.saved", account=session.login(args.store)))
-
-
-def cmd_store_limits(args):
-    store = config.store(args.store)
-    store["limits"]["daily_cap"] = None if args.daily_cap == "none" else float(args.daily_cap)
-    show(config.save_store(store)["limits"])
 
 
 def cmd_store_payment(args):
@@ -349,7 +343,6 @@ def build():
     command(stores, "add", cmd_store_add, store, (("domain",), {"help": "the store's web address, or its <code>.myshopify.com"}),
             (("--site",), {"default": "MLC", "choices": sorted(SITES), "help": "Mercado Libre site (default MLC, Chile)"}))
     command(stores, "login", cmd_store_login, store)
-    command(stores, "limits", cmd_store_limits, store, (("--daily-cap",), {"required": True, "help": "amount per day, or 'none'"}))
     command(stores, "payment", cmd_store_payment, store,
             (("--list",), {"action": "store_true", "help": "show the account's payment methods; pays nothing"}),
             (("--balance",), {"action": "store_true", "help": "pay with the Mercado Pago balance"}),

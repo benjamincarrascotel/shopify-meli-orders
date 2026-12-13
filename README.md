@@ -37,8 +37,7 @@ What the tool assumes:
 - **The listing sells the same product you sell.** You choose the listings; the tool checks seller and
   variation on every purchase, not the product itself.
 - **You approve the first purchase of each product** with its real price, shipping and total. After it you
-  choose: automatic, or ask every time. There is no price or shipping cap; the only spending limit is an
-  optional daily cap per store.
+  choose: automatic, or ask every time. There is no price, shipping or daily cap.
 - **Orders ship without a tracking number.** The order is fulfilled when Mercado Libre confirms the purchase.
 - git is not needed: a downloaded zip works the same.
 
@@ -93,7 +92,7 @@ and Linux. The Shopify CLI keeps the authorization, so it makes no difference af
 
 For every open, paid, unfulfilled order whose product is configured:
 
-1. Checks the order (one configured product, known variant, complete address) and the optional daily cap.
+1. Checks the order (one configured product, known variant, complete address).
 2. Opens the listing, checks seller and variation, sets the quantity, uses «Comprar ahora» and enters the
    customer's address. If the main listing fails a check, the next approved listing is tried.
    The address is cleaned first: what follows the house number (floor, office, apartment) goes to the
@@ -129,8 +128,8 @@ For every open, paid, unfulfilled order whose product is configured:
 - An order that could not be bought gets `mercadolibre-manual` and the reason in its note. Nothing else
   about it changes. Remove the tag, or use `--retry-manual`, to try again.
 - There is no price or shipping cap: a purchase costs what the listing and the delivery cost that day, and
-  the first purchase of a product shows you price, shipping and total before paying. A run never spends
-  past the store's optional daily cap or, when paying with it, the balance. The balance is checked against everything pending
+  the first purchase of a product shows you price, shipping and total before paying. When paying with the
+  balance, a run never spends past it. The balance is checked against everything pending
   before the first purchase of a run.
 
 ### Exit codes of `run`
@@ -140,7 +139,7 @@ For every open, paid, unfulfilled order whose product is configured:
 | 0 | Done, or nothing to buy |
 | 10 | Some orders were left for manual review |
 | 20 | A purchase waits for approval: `meli-orders run <store> --approve '<order>'` |
-| 30 | Stopped by the daily cap, the balance or the payment method |
+| 30 | Stopped by the balance or the payment method |
 | 1 | Error, or a payment whose confirmation was not seen |
 
 ## Configuration
@@ -151,7 +150,7 @@ Everything about your stores lives in `local/`, which git ignores: commit nothin
 local/
 ├── settings.json                 language
 └── stores/<store>/
-    ├── store.json                Shopify domain, Mercado Libre site and account, daily cap
+    ├── store.json                Shopify domain, Mercado Libre site and account, payment method
     ├── products/<product>.json   Shopify product and variants, listings in order, approval mode
     ├── ledger.jsonl              one line per outcome: bought, manual, needs approval, unconfirmed
     ├── browser-profile/          the isolated Chrome profile with the logged-in sessions

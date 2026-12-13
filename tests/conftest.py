@@ -7,7 +7,7 @@ STORE = {
     "shopify": {"domain": "demo.myshopify.com", "authorized_at": None},
     "meli": {"site": "MLC", "account": "Demo", "logged_in_at": None},
     "payment": {"method": "account_money"},
-    "limits": {"daily_cap": None, "currency": "CLP"},
+    "limits": {"currency": "CLP"},
 }
 
 PRODUCT = {

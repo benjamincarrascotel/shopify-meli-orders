@@ -52,6 +52,8 @@ def _load(kind, path):
     if not path.exists():
         raise ConfigError(f"{path} does not exist")
     data = json.loads(path.read_text(encoding="utf-8"))
+    if kind == "store":
+        data["limits"].pop("daily_cap", None)  # the daily cap was removed; older store files still carry it
     _validate(kind, data, path)
     return data
 
