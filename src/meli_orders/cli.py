@@ -282,11 +282,13 @@ def _latest(results):
 def cmd_run(args):
     if args.only_configured and not args.order:
         sys.exit("--only-configured needs --order")
+    if args.by_hand and not args.order:
+        sys.exit("--by-hand needs --order")
     interactive = sys.stdin.isatty() and not args.json
     approve, everything = args.approve, []
     while True:
         results = run(args.store, only=args.order, dry_run=args.dry_run, approve=approve, retry_manual=args.retry_manual,
-                      only_configured=args.only_configured)
+                      only_configured=args.only_configured, by_hand=args.by_hand)
         everything += results
         waiting = next((r for r in results if r["result"] == "needs_approval"), None)
         if not (waiting and interactive):
@@ -336,7 +338,9 @@ def build():
             (("--approve",), {"metavar": "ORDER", "help": "pay this order, whose purchase the user has just approved"}),
             (("--retry-manual",), {"action": "store_true", "help": "also try the orders flagged for manual review"}),
             (("--only-configured",), {"action": "store_true", "help": "with --order: buy only the configured product of a mixed order "
-                                      "and fulfil the whole order (the user buys the other lines)"}))
+                                      "and fulfil the whole order (the user buys the other lines)"}),
+            (("--by-hand",), {"action": "store_true", "help": "with --order: when the address search does not offer the street, "
+                              "enter it by hand as written in the order (the user decided so; the pin may fall on the commune)"}))
 
     stores = commands.add_parser("store", help="connect a store").add_subparsers(dest="action", required=True)
     command(stores, "list", cmd_store_list)

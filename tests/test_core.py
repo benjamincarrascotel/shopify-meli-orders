@@ -83,6 +83,11 @@ def test_plan_sends_doubtful_orders_to_the_user():
     mixed = plan(order(lines=((1, "100", "1"), (1, "999", "9"))), [PRODUCT], only_configured=True)
     assert mixed["action"] == "buy" and mixed["units"] == 1
     assert plan(order(lines=((1, "100", "7"),)), [PRODUCT]) == {"action": "manual", "reason": "unknown_variant"}
+    deleted = order()
+    deleted["lineItems"]["nodes"][0]["variant"] = None
+    assert plan(deleted, [PRODUCT]) == {"action": "manual", "reason": "unknown_variant"}  # 1 or 2 units: unknown
+    single = PRODUCT | {"shopify": PRODUCT["shopify"] | {"variants": PRODUCT["shopify"]["variants"][:1]}}
+    assert plan(deleted, [single])["units"] == 1
     assert plan(order(tags=[TAG_CHECK]), [PRODUCT]) == {"action": "skip", "reason": "unconfirmed_payment"}
     assert plan(order(tags=[TAG_MANUAL]), [PRODUCT]) == {"action": "skip", "reason": "waiting_manual_review"}
     assert plan(order(tags=[TAG_MANUAL]), [PRODUCT], retry_manual=True)["action"] == "buy"
@@ -156,6 +161,9 @@ def test_extras_after_the_number_go_to_the_notes():
     assert split_address("Los Castaños sin número sector Norte", "a 200 metros del cruce") == (
         "Los Castaños", "sector Norte, a 200 metros del cruce")
     assert split_address("Los Robles S/N", None) == ("Los Robles", "")
+    road = recipient(order(shippingAddress={"name": "Ana Soto", "company": None, "address1": "Ruta K-210 S/N",
+                                            "address2": "Parcela 4", "city": "Molina", "phone": "+56912345678"}), CL)
+    assert (road["street"], road["notes"], road["no_number"]) == ("Ruta K-210", "Parcela 4", True)
 
 
 def test_suggestion_tolerates_symbols_and_spelling_but_not_another_number():
@@ -334,3 +342,13 @@ def test_a_street_typed_by_hand_takes_the_region_the_map_names():
     assert region_option(regions, "Pasaje Tres, Ñuñoa, Región Metropolitana de Santiago, Chile") == "Región Metropolitana de Santiago"
     assert region_option(regions, "Calle Cuatro, Rancagua, Región del Libertador General Bernardo O'Higgins, Chile") == "Libertador General Bernardo O'Higgins"
     assert region_option(regions, "Calle Cinco, Chile") is None
+
+
+def test_an_address_entered_by_hand_takes_the_region_from_its_commune(monkeypatch):
+    import io
+    answer = [{"display_name": "Molina, Provincia de Curicó, Región del Maule, Chile", "address": {"town": "Molina"}}]
+    monkeypatch.setattr(geocode.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(json.dumps(answer).encode()))
+    place = geocode.commune("Molina", "cl")
+    assert region_option(["Maule", "Ñuble"], place) == "Maule"
+    monkeypatch.setattr(geocode.urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+    assert geocode.commune("Molina", "cl") == ""

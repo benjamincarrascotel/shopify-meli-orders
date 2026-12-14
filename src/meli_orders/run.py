@@ -29,7 +29,7 @@ def exit_code(results):
     return EXIT_ERROR if any(r.get("fulfilled") is False for r in results) else EXIT_OK
 
 
-def run(slug, only=None, dry_run=False, approve=None, retry_manual=False, only_configured=False):
+def run(slug, only=None, dry_run=False, approve=None, retry_manual=False, only_configured=False, by_hand=False):
     """Buy every eligible order of the store. Returns one result dict per order touched."""
     store = config.store(slug)
     site = site_of(store["meli"]["site"])
@@ -56,7 +56,7 @@ def run(slug, only=None, dry_run=False, approve=None, retry_manual=False, only_c
             later = sum(estimate(d["product"], d["units"]) for _, d in todo[index + 1:]) if index == 0 else 0
             files = shots / order["name"].lstrip("#")
             try:
-                result = _prepare(page, store, site, order, decided, later, files, dry_run, approve)
+                result = _prepare(page, store, site, order, decided, later, files, dry_run, approve, by_hand)
             except shopify.ShopifyError:
                 raise  # Shopify itself is failing: flagging the order there would fail too
             except Stop as problem:
@@ -110,11 +110,13 @@ def _stopped(order, code, **details):
     return {"order": order["name"], "result": "stopped", "reason": code, "text": t(f"reason.{code}", **details), **details}
 
 
-def _prepare(page, store, site, order, decided, later, files, dry_run, approve):
+def _prepare(page, store, site, order, decided, later, files, dry_run, approve, by_hand=False):
     """Reach the review screen and decide: stop, ask the user, or 'ready' to pay. Nothing is paid here."""
     slug = store["slug"]
     product, units, name = decided["product"], decided["units"], order["name"]
     who = geocode.check(recipient(order, site), site, page)
+    if by_hand:  # the form's region comes from the map's full address; without a confirmed street, the commune's
+        who = {**who, "by_hand": True, "map": who.get("map") or geocode.commune(who["city"], site["tld"].split(".")[-1])}
 
     # purchases this tool made for other orders: the only ones a «compra igual» warning may point at
     ours = {e["purchase_id"] for e in ledger.entries(slug) if e["result"] == "purchased" and e.get("purchase_id")}

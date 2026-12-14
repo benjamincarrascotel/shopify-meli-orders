@@ -95,7 +95,8 @@ def recipient(order, site):
         "city": ship["city"],
         "notes": notes,
         "km": (KM.search(street) or [None])[0],
-        "no_number": not re.search(r"\d", street),
+        # a road whose name has digits («Ruta 5») is still without number when the customer marked it so
+        "no_number": not re.search(r"\d", street) or any(NO_NUMBER.search(ship.get(k) or "") for k in ("address1", "address2")),
         "workplace": bool(ship.get("company")) and not is_rut(ship["company"]),
     }
 
@@ -134,6 +135,9 @@ def plan(order, products, retry_manual=False, only_configured=False):
     units = 0
     for line in lines:
         variant = numeric_id((line.get("variant") or {}).get("id"))
+        # a variant deleted after the sale leaves the line without one: its units are known when all variants agree
+        if not variant and len(set(per_item.values())) == 1:
+            variant = next(iter(per_item))
         if variant not in per_item:
             return {"action": "manual", "reason": "unknown_variant"}
         units += line["quantity"] * per_item[variant]

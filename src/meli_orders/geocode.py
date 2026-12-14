@@ -68,6 +68,18 @@ def lookup(street, city, country):
     return next((a for a in answers if norm(city) in _communes(a)), answers[0] if answers else None)
 
 
+def commune(city, country):
+    """OpenStreetMap's full address of the commune itself, which names its region; "" when unknown. Never raises."""
+    query = urllib.parse.urlencode({"format": "jsonv2", "addressdetails": 1, "limit": 5, "countrycodes": country, "city": city})
+    request = urllib.request.Request(f"{URL}?{query}", headers={"User-Agent": "meli-orders"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as answer:
+            found = json.load(answer)
+    except Exception:
+        return ""
+    return next((r["display_name"] for r in found if norm(city) in _communes({**r.get("address", {}), "display_name": r["display_name"]})), "")
+
+
 def corrected(who, found):
     """The recipient with the street as OpenStreetMap knows it, in the same commune: with the same house
     number, or a street of the same name when OpenStreetMap has no number there. A kilometre is not a number."""

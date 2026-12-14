@@ -120,6 +120,15 @@ still refused comes to you.
    - `address2`: everything else (lote, parcela, sector, villa, references), then the customer's original
      text. It becomes the «Indicaciones» the courier reads.
    - The commune stays the customer's, unless the map shows that street only in another commune.
+   - Text in parentheses, or a direction such as "toward <place>", is a reference, not part of the street.
+     When the customer put one inside the street line, the user has decided the order of tries (no
+     customer email; the order's note keeps the original text exactly, which `order address` does):
+     1. The customer's street without the reference, the reference moved to `address2`.
+     2. If refused, the road a map shows through the sector named (look the sector up as a place), with no
+        number, the plot and the references in `address2`. Only when Mercado Libre's map then shows that same road.
+     3. If both are refused, the customer's street as written, minus the reference, entered by hand, with
+        every reference in `address2`: add «S/N» to `address1` when it has no house number, and run with
+        `--by-hand` (dry run first). The pin may fall on the commune, which the user accepts.
 4. **Confidence of 90 % or more is required.** It means all of the following hold: the street exists in
    that commune in at least one map source, the number (or kilometre) comes from the customer's own text,
    and no second street of that name exists in the same commune. If so:

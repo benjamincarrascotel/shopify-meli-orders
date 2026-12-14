@@ -227,6 +227,10 @@ def deliver_to(page, recipient):
             place = without_symbols(chosen)
             if place != chosen:
                 box.fill(place)
+        elif recipient.get("by_hand") and recipient.get("map"):
+            # the user chose to send the order's own text when no search finds it (not exercised to payment)
+            place, by_hand = without_symbols(street), True
+            enter_manually(page, box, place, city, recipient["map"])
         elif recipient.get("map") and not km and not sn:
             # only a street a map confirmed in this commune is typed without a suggestion. Not a road by its
             # kilometre: typed by hand, the pin falls on the commune's centre, kilometres away (observed 2026-12-12)

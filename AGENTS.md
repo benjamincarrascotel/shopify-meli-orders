@@ -32,7 +32,9 @@ applies and what to ask first. Run commands as `uv run meli-orders ...` from the
 - When an order stays in manual review because the address is wrong, incomplete or cannot be found, always
   hand the user, unasked, two ready-to-send messages for the customer in the user's language: one for
   WhatsApp and one for email (with a subject). They ask for the street or road with number or kilometre,
-  a reference to find the house, or another address in the same commune. Write them as plain text the user
+  a reference to find the house, or another address in the same commune. Quote the address exactly as the
+  customer wrote it, both lines and anything in parentheses, and ask only for what it lacks: never ask for a
+  reference, sector or direction the customer already gave. Write them as plain text the user
   can copy as is: no `>` quote, no list or code markers and no indentation in front of the lines.
 - Never fulfil an order by hand to "fix" a run. An order is fulfilled only by a confirmed purchase.
 - `local/` holds store configuration, the purchase ledger and logged-in browser sessions. Never commit,
