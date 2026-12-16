@@ -8,7 +8,7 @@ import pytest
 
 from conftest import PRODUCT, order
 from meli_orders import config, geocode, ledger, messages
-from meli_orders.meli.checkout import duplicate_of, money, parse_review, pick_suggestion, purchase_id_of, region_option
+from meli_orders.meli.checkout import duplicate_of, money, parse_review, pick_suggestion, purchase_id_of, region_option, commune_option, label_shows
 from meli_orders.meli.site import site
 from meli_orders.orders import OrderProblem, Stop, TAG_CHECK, TAG_MANUAL, TAG_PURCHASED, estimate, local_phone, plan, recipient, split_address
 from meli_orders.run import EXIT_APPROVAL, EXIT_ERROR, EXIT_LIMIT, EXIT_MANUAL, EXIT_OK, exit_code
@@ -302,6 +302,8 @@ def test_a_kilometre_is_kept_apart_and_a_road_without_number_is_matched_by_name(
     seen = ["Las Vertientes, Pirque", "Las Vertientes 12, Pirque", "Las Vertientes, Talca"]
     assert pick_suggestion(seen, "Las Vertientes", "Pirque", numbered=False) == "Las Vertientes, Pirque"
     assert pick_suggestion(["Vertientez, Pirque", "Vertientos, Pirque"], "Las Vertientes", "Pirque", numbered=False) is None
+    roads = ["J-60 60, Los Robles, Pirque", "J-60, Pirque"]
+    assert pick_suggestion(roads, "J-60", "Pirque", numbered=False) == "J-60, Pirque"
 
 
 def test_the_same_street_offered_with_and_without_a_sector_is_one_street():
@@ -352,3 +354,19 @@ def test_an_address_entered_by_hand_takes_the_region_from_its_commune(monkeypatc
     assert region_option(["Maule", "Ñuble"], place) == "Maule"
     monkeypatch.setattr(geocode.urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(OSError()))
     assert geocode.commune("Molina", "cl") == ""
+
+
+def test_the_commune_list_can_use_a_shorter_name():
+    communes = ["Chépica", "San Fernando", "Villa Norte", "Villa Norte Alto"]
+    assert commune_option(communes, "Chepica") == "Chépica"
+    assert commune_option(communes, "Villa Norte de los Ríos") == "Villa Norte"
+    assert commune_option(communes, "Villa") is None
+
+
+def test_label_shows_the_same_place_with_a_particle():
+    label = "Revisa la dirección\nCalle Del Ejemplo De Prueba 190, Las Rocas, Región Inventada.\nEditar"
+    assert label_shows(label, "Calle Del Ejemplo Prueba 190", "Las Rocas")
+    assert not label_shows(label, "Calle Del Ejemplo Prueba 191", "Las Rocas")
+    assert not label_shows(label, "Calle Del Ejemplo Prueba 190", "Otra Comuna")
+    assert not label_shows(label, "Avenida Muy Distinta 190", "Las Rocas")
+    assert label_shows("Finaliza tu compra\nCalle Del Ejemplo De Prueba 190\nCambiar dirección", "Calle Del Ejemplo Prueba 190")

@@ -82,6 +82,20 @@ def commune_of(suggestion):
     return parts[-2] if len(parts) > 2 and norm(parts[-1]) == "santiago" else parts[-1]
 
 
+def label_shows(text, place, commune=None):
+    """Whether a line of the map's label (or of the review, without commune) is the place: same number and
+    commune, and a street at least 80 % alike,
+    as the autocomplete accepts. A street typed by hand with OpenStreetMap's name came back with a particle the
+    map adds («Street De Name 190» for «Street Name 190», observed 2026-12-16)."""
+    for line in text.splitlines():
+        parts = [p.strip(" .") for p in line.split(",")]
+        if ((commune is None or len(parts) > 1 and untyped(parts[1]) == untyped(commune))
+                and re.findall(r"\d+", parts[0])[-1:] == re.findall(r"\d+", place)[-1:]
+                and SequenceMatcher(None, bare(parts[0]), bare(place)).ratio() >= 0.8):
+            return True
+    return False
+
+
 def pick_suggestion(texts, street, city, numbered=True):
     """The autocomplete entry for this street and number in this city; None when it is missing or ambiguous.
 
@@ -91,10 +105,11 @@ def pick_suggestion(texts, street, city, numbered=True):
     («Avenida Las Acacias 450, Lo Prado» and «…, Villa Azul, Lo Prado», observed 2026-11-29) is one street: the
     entry without the sector wins.
     """
-    number = re.findall(r"\d+", street)[-1:] if numbered else []
+    # without number, the digits must be the name's own (a road code such as «H-800»), never an added house number
+    digits = (lambda text: re.findall(r"\d+", text)[-1:]) if numbered else (lambda text: re.findall(r"\d+", text))
     in_city = [t for t in dict.fromkeys(texts)
                if "\n" not in t and "," in t and norm(commune_of(t)) == norm(city)
-               and re.findall(r"\d+", street_of(t))[-1:] == number]
+               and digits(street_of(t)) == digits(street)]
     scored = sorted(((SequenceMatcher(None, bare(street_of(t)), bare(street)).ratio(), -t.count(","), t) for t in in_city), reverse=True)
     if not scored or scored[0][0] < 0.8:
         return None
@@ -113,6 +128,17 @@ def region_option(options, place):
     return named[0] if len(named) == 1 else None
 
 
+def commune_option(options, city):
+    """The commune in the form's list for the order's city. The list can use a shorter name than the customer
+    (the list's two-word name for a commune whose full name has four, observed 2026-12-14): then the one option
+    the city's name starts with. None when none, or more than one, fits."""
+    exact = [o for o in options if norm(o) == norm(city)]
+    if exact:
+        return exact[0]
+    shorter = [o for o in options if norm(o) and norm(city).startswith(norm(o) + " ")]
+    return shorter[0] if len(shorter) == 1 else None
+
+
 def enter_manually(page, box, place, city, map_place):
     """Type the street as written and choose region and commune from the form's lists, for a street a map
     confirmed in the commune but the autocomplete does not know. The autocomplete then offers only «Ingresar
@@ -127,10 +153,16 @@ def enter_manually(page, box, place, city, map_place):
         raise OrderProblem("address_not_found", street=place, city=city)
     page.get_by_role("option", name=region, exact=True).click()
     page.get_by_label("Comuna").first.click()
-    commune = [o for o in page.get_by_role("option").all_inner_texts() if norm(o) == norm(city)]
+    commune = commune_option(page.get_by_role("option").all_inner_texts(), city)
     if not commune:
         raise OrderProblem("address_not_found", street=place, city=city)
-    page.get_by_role("option", name=commune[0], exact=True).click()
+    page.get_by_role("option", name=commune, exact=True).click()
+    # the list can stay open after the choice and hide the rest of the form from its roles (observed 2026-12-14)
+    try:
+        page.get_by_role("option").first.wait_for(state="hidden", timeout=2000)
+    except Exception:
+        page.get_by_text("Nuevo domicilio", exact=True).first.click()
+    return commune
 
 
 def selected_variations(page):
@@ -154,6 +186,26 @@ def choose_quantity(page, units):
         raise ListingProblem("quantity_unavailable", units=units)
 
 
+def address_form(page, add, recipient):
+    """Open the form for the recipient's address and return its street box: a new address, or, when the account
+    cannot add more («Tuvimos un problema», code ADR04, observed 2026-12-16), the preselected address edited.
+    The edit form is the new-address form filled with the old address, whose apartment field is cleared.
+    recipient["address_limit"] goes straight to the edit, and is set when the limit shows up."""
+    box = page.get_by_role("textbox", name="Calle y número")
+    if not recipient.get("address_limit"):
+        add.click()
+        failed = page.get_by_text("Tuvimos un problema")
+        box.or_(failed).first.wait_for(timeout=60000)
+        if box.is_visible():
+            return box
+        recipient["address_limit"] = True  # the run records it in the store, so later runs skip this try
+        page.go_back()
+    page.get_by_text("Editar dirección").first.click(timeout=60000)
+    box.wait_for(timeout=60000)
+    page.get_by_role("textbox", name=re.compile("Departamento")).first.fill("")
+    return box
+
+
 def deliver_to(page, recipient):
     """Select the recipient's address in the checkout, adding it to the account when it is new. Returns the street shown."""
     street = recipient["street"]
@@ -170,8 +222,7 @@ def deliver_to(page, recipient):
         page.get_by_text("Continuar", exact=True).click()
         place = without_symbols(street)
     else:
-        add.click()
-        box = page.get_by_role("textbox", name="Calle y número")
+        box = address_form(page, add, recipient)
         box.click()
 
         def offered(text, shown):
@@ -205,7 +256,7 @@ def deliver_to(page, recipient):
             pick = pick_suggestion(offered(road, re.compile(re.escape(road), re.I)), road, city, numbered=False)
         else:
             km = None  # the kilometre was taken as the number
-        by_hand = False
+        by_hand, commune = False, city
         if pick:
             # the list item, not its text: clicking the text copies it without selecting the place (observed 2026-11-21)
             page.get_by_text(pick, exact=True).first.locator("xpath=ancestor::li[1]").click()
@@ -228,14 +279,14 @@ def deliver_to(page, recipient):
             if place != chosen:
                 box.fill(place)
         elif recipient.get("by_hand") and recipient.get("map"):
-            # the user chose to send the order's own text when no search finds it (not exercised to payment)
+            # the user chose to send the order's own text when no search finds it (paid this way 2026-12-14)
             place, by_hand = without_symbols(street), True
-            enter_manually(page, box, place, city, recipient["map"])
+            commune = enter_manually(page, box, place, city, recipient["map"])
         elif recipient.get("map") and not km and not sn:
             # only a street a map confirmed in this commune is typed without a suggestion. Not a road by its
             # kilometre: typed by hand, the pin falls on the commune's centre, kilometres away (observed 2026-12-12)
             place, by_hand = without_symbols(street), True
-            enter_manually(page, box, place, city, recipient["map"])
+            commune = enter_manually(page, box, place, city, recipient["map"])
         else:
             raise OrderProblem("address_not_found", street=street, city=city)
         no_number = page.get_by_role("checkbox", name="La calle no tiene número")
@@ -276,9 +327,11 @@ def deliver_to(page, recipient):
             split.get_by_text("Continuar", exact=True).click()
             split.wait_for(state="hidden")
         # without a number the label may add «S/N» between street and commune (observed 2026-11-29)
-        shown = [untyped(place), untyped(recipient["city"])] if km or sn else [untyped(f"{place}, {recipient['city']}")]
+        # by hand, the label names the commune as the form's list does, which can be shorter than the order's
+        shown = [untyped(place), untyped(commune)] if km or sn else [untyped(f"{place}, {commune}")]
         for _ in range(20):  # the label under the map settles after the confirmation
-            if all(s in untyped(page.inner_text("body")) for s in shown):
+            body = page.inner_text("body")
+            if all(s in untyped(body) for s in shown) or (not (km or sn) and label_shows(body, place, commune)):
                 break
             page.wait_for_timeout(250)
         else:
@@ -311,7 +364,8 @@ def deliver_to(page, recipient):
     # the review drops accents and «ñ»: «Ñuñoa 100» shows as «Nunoa 100» (observed 2026-11-26)
     page.get_by_text("Finaliza tu compra").first.wait_for()
     for _ in range(20):
-        if untyped(place) in untyped(page.inner_text("body")):
+        body = page.inner_text("body")
+        if untyped(place) in untyped(body) or re.search(r"\d", place) and label_shows(body, place):
             break
         page.wait_for_timeout(250)
     else:
@@ -384,6 +438,9 @@ def prepare(page, listing, units, recipient=None, ours=frozenset()):
     try:
         buy.wait_for()
     except Exception:
+        raise ListingProblem("not_buyable")
+    # shown but greyed out when the seller does not ship to the account's location (observed 2026-12-15)
+    if buy.is_disabled():
         raise ListingProblem("not_buyable")
     body = page.inner_text("body")
     if listing["seller"] not in body:

@@ -115,18 +115,26 @@ def _prepare(page, store, site, order, decided, later, files, dry_run, approve, 
     slug = store["slug"]
     product, units, name = decided["product"], decided["units"], order["name"]
     who = geocode.check(recipient(order, site), site, page)
+    who["address_limit"] = store["meli"].get("address_limit", False)
     if by_hand:  # the form's region comes from the map's full address; without a confirmed street, the commune's
-        who = {**who, "by_hand": True, "map": who.get("map") or geocode.commune(who["city"], site["tld"].split(".")[-1])}
+        # Google's label names no region («Street 12, Commune», observed 2026-12-16): the commune's own address adds it
+        region = geocode.commune(who["city"], site["tld"].split(".")[-1])
+        who = {**who, "by_hand": True, "map": ", ".join(filter(None, (who.get("map"), region)))}
 
     # purchases this tool made for other orders: the only ones a «compra igual» warning may point at
     ours = {e["purchase_id"] for e in ledger.entries(slug) if e["result"] == "purchased" and e.get("purchase_id")}
     review = problem = None
-    for listing in product["listings"]:
-        try:
-            review = checkout.prepare(page, listing, units, who, ours)
-            break
-        except ListingProblem as error:  # the next listing may still work
-            review, problem = None, error
+    try:
+        for listing in product["listings"]:
+            try:
+                review = checkout.prepare(page, listing, units, who, ours)
+                break
+            except ListingProblem as error:  # the next listing may still work
+                review, problem = None, error
+    finally:  # the account reached its address limit: later runs edit an address from the start
+        if who["address_limit"] and not store["meli"].get("address_limit"):
+            store["meli"]["address_limit"] = True
+            config.save_store(store)
     if review is None:
         raise problem
     payment = store["payment"]

@@ -191,6 +191,7 @@ def fulfill(domain, order_id):
     """Mark the order fulfilled; Shopify emails the shipping confirmation. Call only after a confirmed purchase."""
     query = "query($id: ID!) { order(id: $id) { fulfillmentOrders(first: 10) { nodes { id status } } } }"
     nodes = gql(domain, query, {"id": order_id})["order"]["fulfillmentOrders"]["nodes"]
-    lines = [{"fulfillmentOrderId": n["id"]} for n in nodes if n["status"] == "OPEN"]
+    # IN_PROGRESS: another line of the order was already fulfilled (a mixed order, observed 2026-12-16)
+    lines = [{"fulfillmentOrderId": n["id"]} for n in nodes if n["status"] in ("OPEN", "IN_PROGRESS")]
     query = "mutation($f: FulfillmentInput!) { fulfillmentCreate(fulfillment: $f) { userErrors { message } } }"
     _done(gql(domain, query, {"f": {"lineItemsByFulfillmentOrder": lines, "notifyCustomer": True}}, mutate=True)["fulfillmentCreate"])

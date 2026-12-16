@@ -92,7 +92,7 @@ addresses or phones into files.
 
 ## Addresses Mercado Libre does not recognize: correct them yourself
 
-Before an address problem is left for the user, fix it yourself. Do not ask: the user has said they
+Before an address problem is left for the user, fix it yourself, in the three tries below. Do not ask: the user has said they
 would take the same decision, and you can research it better than they can. This applies to results with
 reason `address_not_found`, `map_shows_other_address`, `address_form_refused` or `address_without_number`.
 
@@ -114,32 +114,50 @@ still refused comes to you.
    the Claude in Chrome extension (chrome-browser skill) only if it is connected: it is optional, and the
    run never needs it. Never use the store's browser profile for this.
 3. **Work out the address:**
-   - `address1`: the street as the map names it, followed by the house number from the customer's text
+   - `address1`: the street as the map names it, followed by the number from the customer's text
      («Avenida Las Acacias 450»). A number after «km» is a kilometre, not a house number: rural addresses
      are «Road km N» («Las Vertientes km 12»).
-   - `address2`: everything else (lote, parcela, sector, villa, references), then the customer's original
-     text. It becomes the «Indicaciones» the courier reads.
+   - **Rural addresses:** with no house number and no kilometre, the number of the parcela, lote or sitio the
+     customer gave is the number («Camino Los Pinos 12» for «Camino Los Pinos, Parcela 12»). A road code the
+     customer also wrote («Ruta X-123») is the same road: the street is the name the customer used.
+   - `address2`: everything else (parcela, lote, sector, villa, road code, references), then the customer's
+     original text. It becomes the «Indicaciones» the courier reads.
    - The commune stays the customer's, unless the map shows that street only in another commune.
-   - Text in parentheses, or a direction such as "toward <place>", is a reference, not part of the street.
-     When the customer put one inside the street line, the user has decided the order of tries (no
-     customer email; the order's note keeps the original text exactly, which `order address` does):
-     1. The customer's street without the reference, the reference moved to `address2`.
-     2. If refused, the road a map shows through the sector named (look the sector up as a place), with no
-        number, the plot and the references in `address2`. Only when Mercado Libre's map then shows that same road.
-     3. If both are refused, the customer's street as written, minus the reference, entered by hand, with
-        every reference in `address2`: add «S/N» to `address1` when it has no house number, and run with
-        `--by-hand` (dry run first). The pin may fall on the commune, which the user accepts.
-4. **Confidence of 90 % or more is required.** It means all of the following hold: the street exists in
-   that commune in at least one map source, the number (or kilometre) comes from the customer's own text,
-   and no second street of that name exists in the same commune. If so:
-   ```bash
-   uv run meli-orders order address <store> '<order>' --address1 '…' --address2 '…' [--city '…'] --json
-   uv run meli-orders run <store> --order '<order>' --retry-manual --json
-   ```
-   The order's note keeps the address as it was.
-5. **At most two corrections per order.** If the confidence is not reached, or two corrections were refused,
-   the order stays in manual review. Report what you tried and what each map showed.
-6. In the report, give each correction you made with the old and the new address.
+   - Text in parentheses, or a direction such as "toward <place>", is a reference, not part of the street:
+     move it to `address2` (the order's note keeps the original text exactly, which `order address` does).
+4. **Three tries, always in this order** (the user's standing decision; do not ask, and do not write to the
+   customer before the third):
+   1. **As written.** The run already typed the customer's address through the autocomplete.
+   2. **Corrected, through the autocomplete.** The address worked out in step 3:
+      ```bash
+      uv run meli-orders order address <store> '<order>' --address1 '…' --address2 '…' [--city '…'] --json
+      uv run meli-orders run <store> --order '<order>' --retry-manual --json
+      ```
+   3. **Corrected, by hand.** If the second try is refused or stops on an unexpected screen, enter the same
+      corrected address by hand: dry run first, check the address and total it shows, then the real run.
+      Add «S/N» to `address1` only when there is truly no number, parcela, lote or kilometre. The pin may fall
+      on the commune, which the user accepts. The product's approval mode applies as usual: `auto` buys.
+      ```bash
+      uv run meli-orders run <store> --order '<order>' --retry-manual --by-hand --dry-run --json
+      uv run meli-orders run <store> --order '<order>' --retry-manual --by-hand --json
+      ```
+5. **What the third try needs (90 % confidence):** the street exists in that commune in at least one map
+   source; the number (house, parcela, lote or kilometre) comes from the customer's own text; and the
+   customer's street, sector and commune point to one place. A street of the same name in another sector of
+   the commune is not ambiguity when the customer named the sector. A rural address with street, parcela,
+   sector and commune is complete: never ask the customer for more.
+6. **Only when the third try cannot be built or is refused** (the street is in no map of that commune, it is
+   ambiguous within the sector, or the customer gave no number, parcela, lote or kilometre), the order stays
+   in manual review: report what each try did and what each map showed, and write the customer messages
+   AGENTS.md asks for.
+7. In the report, give each correction you made with the old and the new address.
+
+## Address limit of the account
+
+A Mercado Libre account can hold only so many addresses. Past that, adding one shows «Tuvimos un problema»
+(code ADR04) and the address hub may fail too. The run then edits the checkout's preselected address into
+the recipient's and records `"address_limit": true` under `meli` in `store.json`, so later runs edit from the
+start. Nothing to do by hand; if the store's addresses are cleaned up in Mercado Libre, set it back to `false`.
 
 ## Other manual-review orders
 

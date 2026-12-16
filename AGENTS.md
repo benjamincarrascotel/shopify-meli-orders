@@ -28,8 +28,10 @@ applies and what to ask first. Run commands as `uv run meli-orders ...` from the
 - Never pay around the tool: do not click in its browser, do not pass `--approve` without the user's yes to
   the figures of that purchase, do not edit order tags to force a retry unless the user says so.
 - An address Mercado Libre does not recognize is corrected in Shopify without asking, only as
-  [purchase-run](skills/purchase-run/SKILL.md) describes (90 % confidence, at most two tries), and reported afterwards.
-- When an order stays in manual review because the address is wrong, incomplete or cannot be found, always
+  [purchase-run](skills/purchase-run/SKILL.md) describes (90 % confidence; three tries in order: as written,
+  corrected through the autocomplete, corrected by hand), and the order is bought; it is reported afterwards.
+- When an order stays in manual review because the address is wrong, incomplete or cannot be found even
+  by hand (never for a complete rural address: street, parcela or lote, sector and commune), always
   hand the user, unasked, two ready-to-send messages for the customer in the user's language: one for
   WhatsApp and one for email (with a subject). They ask for the street or road with number or kilometre,
   a reference to find the house, or another address in the same commune. Quote the address exactly as the

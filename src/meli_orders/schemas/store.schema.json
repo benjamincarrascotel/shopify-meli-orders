@@ -25,7 +25,8 @@
       "properties": {
         "site": { "description": "Mercado Libre site id. Only MLC (Chile) is validated.", "enum": ["MLC", "MLA", "MLM", "MCO"] },
         "account": { "description": "Account name shown in the header; every run refuses another one.", "type": ["string", "null"] },
-        "logged_in_at": { "type": ["string", "null"] }
+        "logged_in_at": { "type": ["string", "null"] },
+        "address_limit": { "type": "boolean", "description": "True once the account cannot add more addresses (Mercado Libre answers «Tuvimos un problema», code ADR04). Runs then edit the checkout's preselected address into the recipient's instead of adding one. Set by the run the first time it happens." }
       }
     },
     "payment": {
