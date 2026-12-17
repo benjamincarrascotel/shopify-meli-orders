@@ -191,7 +191,7 @@ def _pay(page, store, site, order, decided, facts, files):
         return {**facts, "result": "unconfirmed", "text": t("reason.unconfirmed_payment")}
     _snapshot(page, files, "paid", html=False)
     # the list in «Mis compras» can lag and show an older purchase first (seen 2026-11-24)
-    facts["purchase_id"] = checkout.purchase_id_of(page.url) or checkout.latest_purchase_id(page, site)
+    facts["purchase_id"] = checkout.purchase_id_of(page.url) or checkout.purchase_id_in(page.content()) or checkout.latest_purchase_id(page, site)
 
     try:
         shopify.add_tag(domain, order["id"], TAG_PURCHASED)

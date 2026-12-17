@@ -8,7 +8,7 @@ import pytest
 
 from conftest import PRODUCT, order
 from meli_orders import config, geocode, ledger, messages
-from meli_orders.meli.checkout import duplicate_of, money, parse_review, pick_suggestion, purchase_id_of, region_option, commune_option, label_shows
+from meli_orders.meli.checkout import duplicate_of, money, parse_review, pick_suggestion, purchase_id_of, purchase_id_in, region_option, commune_option, label_shows
 from meli_orders.meli.site import site
 from meli_orders.orders import OrderProblem, Stop, TAG_CHECK, TAG_MANUAL, TAG_PURCHASED, estimate, local_phone, plan, recipient, split_address
 from meli_orders.run import EXIT_APPROVAL, EXIT_ERROR, EXIT_LIMIT, EXIT_MANUAL, EXIT_OK, exit_code
@@ -63,6 +63,8 @@ def test_purchase_numbers_are_read_from_the_address():
     assert duplicate_of(f"{base}/checkout/review/onestep?session_id=abc&channel=marketplace") is None
     assert purchase_id_of(f"{base}/checkout/finisher/congrats?session_id=abc&purchaseId=2000000000000002") == "2000000000000002"
     assert purchase_id_of(f"{base}/checkout/finisher?session_id=abc&loading_mode=none") is None
+    assert purchase_id_in('{"step":"congrats_step","purchaseId":2000000000000003}') == "2000000000000003"
+    assert purchase_id_in("<html></html>") is None
 
 
 def test_plan_buys_units_and_packs():

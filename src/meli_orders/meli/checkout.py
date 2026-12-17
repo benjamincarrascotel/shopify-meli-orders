@@ -311,7 +311,8 @@ def deliver_to(page, recipient):
         # street and number split (observed 2026-11-21)
         split = page.locator("form.csn-container")
         try:
-            split.wait_for(timeout=5000)
+            # it opened after more than 5 s and then covered «Guardar dirección» (observed 2026-12-17)
+            split.wait_for(timeout=15000)
         except Exception:
             split = None  # an address taken as suggested goes straight to the map
         if split:
@@ -403,6 +404,12 @@ def duplicate_of(url):
 def purchase_id_of(url):
     """Purchase number in the confirmation page's address, or None."""
     found = re.search(r"/congrats\?(?:.*&)?purchaseId=(\d+)", url)
+    return found.group(1) if found else None
+
+
+def purchase_id_in(html):
+    """Purchase number in the confirmation page's embedded data (observed 2026-12-17), or None."""
+    found = re.search(r'"purchaseId":(\d+)', html)
     return found.group(1) if found else None
 
 
@@ -563,11 +570,15 @@ def pay(page):
 
 
 def confirmed(page, minutes):
-    """True once Mercado Libre's confirmation page (/checkout/finisher/congrats) shows."""
+    """True once Mercado Libre's confirmation page shows.
+
+    It used to live at /checkout/finisher/congrats; it can now show «¡Compraste!» under an address without
+    «congrats» (observed 2026-12-17), so its heading counts too.
+    """
     for _ in range(minutes * 30):
         if page.is_closed():
             return False
-        if "congrats" in page.url:
+        if "congrats" in page.url or page.get_by_text("¡Compraste!", exact=True).count():
             page.wait_for_timeout(3000)  # let it render before it is saved
             return True
         page.wait_for_timeout(2000)
