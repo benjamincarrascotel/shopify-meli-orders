@@ -372,3 +372,7 @@ def test_label_shows_the_same_place_with_a_particle():
     assert not label_shows(label, "Calle Del Ejemplo Prueba 190", "Otra Comuna")
     assert not label_shows(label, "Avenida Muy Distinta 190", "Las Rocas")
     assert label_shows("Finaliza tu compra\nCalle Del Ejemplo De Prueba 190\nCambiar dirección", "Calle Del Ejemplo Prueba 190")
+    inverted = "Cuatro, Pasaje 12, Las Rocas, Región Ejemplo."
+    assert label_shows(inverted, "Pasaje Cuatro 12", "Las Rocas")
+    assert not label_shows(inverted, "Pasaje Cuatro 13", "Las Rocas")
+    assert label_shows("Finaliza tu compra\nCuatro, Pasaje 12\nCambiar dirección", "Pasaje Cuatro 12")

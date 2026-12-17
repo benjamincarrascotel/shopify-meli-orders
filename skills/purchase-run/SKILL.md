@@ -130,7 +130,7 @@ still refused comes to you.
    1. **As written.** The run already typed the customer's address through the autocomplete.
    2. **Corrected, through the autocomplete.** The address worked out in step 3:
       ```bash
-      uv run meli-orders order address <store> '<order>' --address1 '…' --address2 '…' [--city '…'] --json
+      uv run meli-orders order address <store> '<order>' --address1 '…' --address2 '…' [--city '…']
       uv run meli-orders run <store> --order '<order>' --retry-manual --json
       ```
    3. **Corrected, by hand.** If the second try is refused or stops on an unexpected screen, enter the same

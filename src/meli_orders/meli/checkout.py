@@ -86,13 +86,19 @@ def label_shows(text, place, commune=None):
     """Whether a line of the map's label (or of the review, without commune) is the place: same number and
     commune, and a street at least 80 % alike,
     as the autocomplete accepts. A street typed by hand with OpenStreetMap's name came back with a particle the
-    map adds («Street De Name 190» for «Street Name 190», observed 2026-12-16)."""
+    map adds («Street De Name 190» for «Street Name 190», observed 2026-12-16). A name can come inverted,
+    «Name, Kind 31, Commune» for «Kind Name 31» (observed 2026-12-17)."""
     for line in text.splitlines():
         parts = [p.strip(" .") for p in line.split(",")]
-        if ((commune is None or len(parts) > 1 and untyped(parts[1]) == untyped(commune))
-                and re.findall(r"\d+", parts[0])[-1:] == re.findall(r"\d+", place)[-1:]
-                and SequenceMatcher(None, bare(parts[0]), bare(place)).ratio() >= 0.8):
-            return True
+        readings = [parts]
+        inverted = len(parts) > 1 and re.fullmatch(r"(\D+?)\s*(\d+)", parts[1])
+        if inverted:
+            readings.append([f"{inverted[1]} {parts[0]} {inverted[2]}", *parts[2:]])
+        for parts in readings:
+            if ((commune is None or len(parts) > 1 and untyped(parts[1]) == untyped(commune))
+                    and re.findall(r"\d+", parts[0])[-1:] == re.findall(r"\d+", place)[-1:]
+                    and SequenceMatcher(None, bare(parts[0]), bare(place)).ratio() >= 0.8):
+                return True
     return False
 
 
