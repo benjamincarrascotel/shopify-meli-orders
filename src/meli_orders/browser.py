@@ -58,7 +58,10 @@ def session(slug, timeout_ms=20000):
             context = playwright.chromium.launch_persistent_context(
                 str(profile), channel="chrome", headless=False, no_viewport=True, slow_mo=150,
                 # sandbox on: without it Chrome shows a warning bar and macOS font prompts freeze the page
-                chromium_sandbox=True, ignore_default_args=["--enable-automation"])
+                chromium_sandbox=True, ignore_default_args=["--enable-automation"],
+                # «x,y» of the window's top-left corner, e.g. on a second screen so the run stays out of the way
+                args=[f"--window-position={os.environ['MELI_ORDERS_WINDOW_POSITION']}"]
+                if os.environ.get("MELI_ORDERS_WINDOW_POSITION") else [])
             try:
                 page = context.pages[0] if context.pages else context.new_page()
                 page.set_default_timeout(timeout_ms)

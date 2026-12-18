@@ -34,6 +34,9 @@ orders too, so never answer "nothing pending" while it is not empty. For each on
 uv run meli-orders run <store> --json
 ```
 
+To keep the browser off the user's main screen, set `MELI_ORDERS_WINDOW_POSITION=x,y` (the top-left corner
+of the window, in Chrome's screen coordinates, e.g. `-1920,0` for a screen left of the main one).
+
 `--order '#1234'` limits it to one order. `--dry-run` stops on the payment screen of the first order, pays
 nothing and writes nothing. The output is `{store, results, exit_code}`; act on the exit code.
 
