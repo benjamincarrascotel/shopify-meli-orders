@@ -37,7 +37,9 @@ applies and what to ask first. Run commands as `uv run meli-orders ...` from the
   a reference to find the house, or another address in the same commune. Quote the address exactly as the
   customer wrote it, both lines and anything in parentheses, and ask only for what it lacks: never ask for a
   reference, sector or direction the customer already gave. Write them as plain text the user
-  can copy as is: no `>` quote, no list or code markers and no indentation in front of the lines.
+  can copy as is: no `>` quote, no list or code markers and no indentation in front of the lines. The WhatsApp
+  message reads like the store's cart-recovery WhatsApp templates: short paragraphs, emojis and a warm,
+  close tone. Both messages end with «Equipo <store>».
 - Never fulfil an order by hand to "fix" a run. An order is fulfilled only by a confirmed purchase.
 - `local/` holds store configuration, the purchase ledger and logged-in browser sessions. Never commit,
   copy, print or upload anything from it. Do not paste customer names, addresses or phones into files in git.
