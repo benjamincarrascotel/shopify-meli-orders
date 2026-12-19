@@ -112,8 +112,10 @@ still refused comes to you.
    free-form and structured. Try variations of the name: with and without Avenida/Calle/Pasaje/Camino,
    without the words that are a lot, sector or villa, and the commune alone. The commune can appear only in
    `display_name`.
-2. **Then the web.** The run has already asked Google Maps; look at what it could not settle. Search the web
-   for the street and commune, and read the street's name as the map writes it. Open Google Maps through
+2. **Then the web, always.** Never stop at OpenStreetMap: it misses numbers and buildings a plain web search
+   finds at once. Search the web for «street number commune» (a normal search, no extension needed). A result
+   that places that number in that commune (a building, a condominium, a business) confirms the address:
+   build it and buy. Read the street's name as the map writes it. Open Google Maps through
    the Claude in Chrome extension (chrome-browser skill) only if it is connected: it is optional, and the
    run never needs it. Never use the store's browser profile for this.
 3. **Work out the address:**
@@ -149,7 +151,10 @@ still refused comes to you.
    customer's street, sector and commune point to one place. A street of the same name in another sector of
    the commune is not ambiguity when the customer named the sector. A rural address with street, parcela,
    sector and commune is complete: never ask the customer for more.
-6. **Only when the third try cannot be built or is refused** (the street is in no map of that commune, it is
+   **The map check is flaky:** `map_shows_other_address` and `unexpected_screen` often pass on the next
+   identical attempt. Run each try up to three times before counting it as refused. A unit inside a building
+   or condominium (apartment, depto) is not an extra ambiguity: it goes in `address2`.
+6. **Only when the third try cannot be built or is refused three times** (the street is in no map of that commune, it is
    ambiguous within the sector, or the customer gave no number, parcela, lote or kilometre), the order stays
    in manual review: report what each try did and what each map showed, and write the customer messages
    AGENTS.md asks for.
