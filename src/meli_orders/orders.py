@@ -92,6 +92,7 @@ def recipient(order, site):
         "name": ship["name"],
         "phone": local_phone(ship.get("phone") or order.get("phone"), site),
         "street": street,
+        "written": street,  # kept when a map renames the street: Mercado Libre's map can show either name
         "city": ship["city"],
         "notes": notes,
         "km": (KM.search(street) or [None])[0],

@@ -228,6 +228,7 @@ def cmd_status(args):
     store = config.store(args.store)
     products = config.products(args.store)
     by_handle = {p["shopify"].get("handle"): p["key"] for p in products}
+    elsewhere = store.get("others_bought_elsewhere", False)
     orders, unconfigured = [], []
     for order in shopify.open_paid_orders(store["shopify"]["domain"]):
         decided = plan(order, products)
@@ -246,7 +247,9 @@ def cmd_status(args):
         "products": [{"key": p["key"], "status": p["status"], "approval": p["approval"]["mode"],
                       "listings": len(p["listings"])} for p in products],
         "orders": orders,
-        "unconfigured": unconfigured,
+        # a configured product recreated in Shopify (same handle) is still reported: its orders are ours to buy
+        "unconfigured": [u for u in unconfigured if u["same_handle_as"] or not elsewhere],
+        "bought_elsewhere": [u for u in unconfigured if elsewhere and not u["same_handle_as"]],
     })
 
 

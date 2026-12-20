@@ -43,6 +43,9 @@ applies and what to ask first. Run commands as `uv run meli-orders ...` from the
 - Never fulfil an order by hand to "fix" a run. An order is fulfilled only by a confirmed purchase.
 - `local/` holds store configuration, the purchase ledger and logged-in browser sessions. Never commit,
   copy, print or upload anything from it. Do not paste customer names, addresses or phones into files in git.
+- What the user decides about one store or product (what is bought, where, which listings) is recorded in that
+  store's files under `local/stores/<store>/`, never in a file git tracks. When no field fits, add a generic one to
+  the JSON Schema and put the value in `local/`. The repository only holds rules that serve any store.
 - The repository is public. Nothing committed (code, comments, docstrings, tests, skills, commit messages)
   may name the user's stores, their products, the sellers bought from, or any real order, customer, street
   and number, RUT or phone, even as an example of what was observed. Use made-up examples; describe a real

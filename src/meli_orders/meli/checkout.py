@@ -74,12 +74,16 @@ def street_of(suggestion):
     return suggestion.split(",")[0].split(" - ")[-1].strip()
 
 
+PROVINCES = {"santiago", "marga marga"}
+
+
 def commune_of(suggestion):
-    """The commune of an autocomplete entry: the last part, or the one before a trailing «Santiago»
-    («…, Pudahuel, Santiago», observed 2026-12-04). «X, Santiago» alone is the commune of Santiago.
-    shortcut: only the province of Santiago has been seen appended; add others when they show up."""
+    """The commune of an autocomplete entry: the last part, or the one before a trailing province
+    («…, Pudahuel, Santiago», observed 2026-12-04; «…, Marga Marga», observed 2026-12-20). «X, Santiago» alone
+    is the commune of Santiago.
+    shortcut: only the provinces in PROVINCES have been seen appended; add others when they show up."""
     parts = suggestion.split(",")
-    return parts[-2] if len(parts) > 2 and norm(parts[-1]) == "santiago" else parts[-1]
+    return parts[-2] if len(parts) > 2 and norm(parts[-1]) in PROVINCES else parts[-1]
 
 
 def label_shows(text, place, commune=None):
@@ -338,7 +342,9 @@ def deliver_to(page, recipient):
         shown = [untyped(place), untyped(commune)] if km or sn else [untyped(f"{place}, {commune}")]
         for _ in range(20):  # the label under the map settles after the confirmation
             body = page.inner_text("body")
-            if all(s in untyped(body) for s in shown) or (not (km or sn) and label_shows(body, place, commune)):
+            # the label can show the street's full name, as on the order, when the map and the autocomplete use a
+            # shorter one (observed 2026-12-20)
+            if all(s in untyped(body) for s in shown) or (not (km or sn) and any(label_shows(body, s, commune) for s in (place, recipient["written"]))):
                 break
             page.wait_for_timeout(250)
         else:
@@ -372,7 +378,7 @@ def deliver_to(page, recipient):
     page.get_by_text("Finaliza tu compra").first.wait_for()
     for _ in range(20):
         body = page.inner_text("body")
-        if untyped(place) in untyped(body) or re.search(r"\d", place) and label_shows(body, place):
+        if untyped(place) in untyped(body) or re.search(r"\d", place) and any(label_shows(body, s) for s in (place, recipient["written"])):
             break
         page.wait_for_timeout(250)
     else:

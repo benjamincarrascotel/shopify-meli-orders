@@ -41,7 +41,7 @@ def test_store_domain_is_taken_as_given_or_reported_missing(monkeypatch):
 
 
 def test_recipient_from_order():
-    assert recipient(order(), CL) == {"name": "Ana Soto", "phone": "912345678", "street": "Los Aromos 1234",
+    assert recipient(order(), CL) == {"name": "Ana Soto", "phone": "912345678", "street": "Los Aromos 1234", "written": "Los Aromos 1234",
                                       "city": "Ñuñoa", "notes": "Casa", "km": None, "no_number": False, "workplace": False}
 
 
@@ -320,6 +320,8 @@ def test_a_street_with_an_alias_in_the_province_of_santiago():
     assert pick_suggestion(seen, "Doña Inés 275", "Pudahuel") == seen[0]
     assert pick_suggestion(seen, "Doña Inés 275", "Santiago") is None
     assert pick_suggestion(["Doña Inés 275, Santiago"], "Doña Inés 275", "Santiago") == "Doña Inés 275, Santiago"
+    other_province = "Avenida Las Acacias 450, Quilpué, Marga Marga"
+    assert pick_suggestion([other_province], "Avenida Las Acacias 450", "Quilpué") == other_province
 
 
 def test_payment_options_are_told_apart_by_id_and_label():
@@ -369,6 +371,12 @@ def test_label_shows_the_same_place_with_a_particle():
     label = "Revisa la dirección\nCalle Del Ejemplo De Prueba 190, Las Rocas, Región Inventada.\nEditar"
     assert label_shows(label, "Calle Del Ejemplo Prueba 190", "Las Rocas")
     assert not label_shows(label, "Calle Del Ejemplo Prueba 191", "Las Rocas")
+    # a map's short name is not enough; the order's own street, kept through the map correction, is
+    full = "Avenida Juan Ejemplo Prueba 190, Las Rocas, Valparaíso."
+    who = geocode.corrected({"street": "Avenida Juan Ejemplo Prueba 190", "written": "Avenida Juan Ejemplo Prueba 190", "city": "Las Rocas"},
+                            {"road": "Avenida Ejemplo", "house_number": "190", "town": "Las Rocas"})
+    assert who["street"] == "Avenida Ejemplo 190" and not label_shows(full, who["street"], "Las Rocas")
+    assert label_shows(full, who["written"], "Las Rocas")
     assert not label_shows(label, "Calle Del Ejemplo Prueba 190", "Otra Comuna")
     assert not label_shows(label, "Avenida Muy Distinta 190", "Las Rocas")
     assert label_shows("Finaliza tu compra\nCalle Del Ejemplo De Prueba 190\nCambiar dirección", "Calle Del Ejemplo Prueba 190")
@@ -376,3 +384,23 @@ def test_label_shows_the_same_place_with_a_particle():
     assert label_shows(inverted, "Pasaje Cuatro 12", "Las Rocas")
     assert not label_shows(inverted, "Pasaje Cuatro 13", "Las Rocas")
     assert label_shows("Finaliza tu compra\nCuatro, Pasaje 12\nCambiar dirección", "Pasaje Cuatro 12")
+
+
+def test_status_sets_apart_products_bought_elsewhere(monkeypatch):
+    from types import SimpleNamespace
+    from meli_orders import cli
+    store = {"slug": "shop", "shopify": {"domain": "d"}, "meli": {"account": "A"}, "limits": {}}
+    product = {**PRODUCT, "shopify": {**PRODUCT["shopify"], "handle": "ours"}}
+    line = lambda handle: {"title": handle, "product": {"id": "gid://shopify/Product/999", "handle": handle}}
+    orders = [{"name": n, "lineItems": {"nodes": [line(h)]}} for n, h in (("#1", "other"), ("#2", "ours"))]
+    monkeypatch.setattr(cli.config, "store", lambda slug: store)
+    monkeypatch.setattr(cli.config, "products", lambda slug: [product])
+    monkeypatch.setattr(cli.shopify, "open_paid_orders", lambda domain: orders)
+    monkeypatch.setattr(cli.ledger, "spent_today", lambda slug: 0)
+    seen = []
+    monkeypatch.setattr(cli, "show", seen.append)
+    cli.cmd_status(SimpleNamespace(store="shop"))
+    store["others_bought_elsewhere"] = True
+    cli.cmd_status(SimpleNamespace(store="shop"))
+    names = [[[u["order"] for u in s[k]] for k in ("unconfigured", "bought_elsewhere")] for s in seen]
+    assert names == [[["#1", "#2"], []], [["#2"], ["#1"]]]  # #2 is ours, recreated: still reported

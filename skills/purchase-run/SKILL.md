@@ -26,7 +26,11 @@ orders too, so never answer "nothing pending" while it is not empty. For each on
   Then run `status` again.
 - Otherwise it is a product that was never configured: tell the user and offer
   [product-config](../product-config/SKILL.md). Some products are not meant to be bought on Mercado Libre;
-  the user decides.
+  the user decides. When they say that only the configured products are bought there, set
+  `"others_bought_elsewhere": true` in the store's `local/stores/<store>/store.json`, so it is never asked again.
+
+`bought_elsewhere` lists the orders that setting covers. They are not pending: do not ask about them or offer to
+configure them. Only when a title there matches a configured product, treat it as recreated, as above.
 
 ## Run
 

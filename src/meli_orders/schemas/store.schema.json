@@ -53,6 +53,7 @@
         "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
       }
     },
+    "others_bought_elsewhere": { "type": "boolean", "description": "True when the user said that only the configured products are bought on Mercado Libre and every other product of the store is handled elsewhere. `status` then lists their orders under `bought_elsewhere` instead of `unconfigured`, and nobody asks about them." },
     "created_at": { "type": "string" },
     "updated_at": { "type": "string" }
   }
