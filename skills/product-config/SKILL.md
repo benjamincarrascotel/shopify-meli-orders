@@ -43,8 +43,8 @@ A doubt lowers a candidate in the list; it does not remove it. Only a product th
 the user can still overrule you.
 
 Then give your recommendation (which one as main, which as fallbacks and in what order) and ask which ones
-they keep. A fallback is used only when the main one fails a check (other seller, no stock, another
-variation). End with one short line: if they already have a listing in mind, they can paste its link and
+they keep. A fallback is used when the main one fails a check (other seller, no stock, another
+variation), or when the main one charges delivery to that customer and the fallback's total is lower. End with one short line: if they already have a listing in mind, they can paste its link and
 you add it. Read that one with `product inspect` and treat it like the others.
 
 Do not propose, ask for or set any price or shipping limit: the tool has none. The cost of a purchase is

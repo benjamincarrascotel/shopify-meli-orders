@@ -44,6 +44,11 @@ of the window, in Chrome's screen coordinates, e.g. `-1920,0` for a screen left 
 `--order '#1234'` limits it to one order. `--dry-run` stops on the payment screen of the first order, pays
 nothing and writes nothing. The output is `{store, results, exit_code}`; act on the exit code.
 
+When the first available listing charges delivery to the customer, the run measures every listing with that
+address and buys the lowest total (price plus delivery). The result's `compared` lists each one's seller,
+shipping, total and delivery, cheapest first, and the ledger keeps it: show it in the report, and point out
+when the cheapest one takes much longer. A free first listing is bought without comparing.
+
 | Exit | What happened | What you do |
 |---|---|---|
 | 0 | Everything eligible was bought and fulfilled, or there was nothing | Report the results |

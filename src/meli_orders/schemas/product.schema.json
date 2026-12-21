@@ -35,7 +35,7 @@
       }
     },
     "listings": {
-      "description": "Mercado Libre listings in the order they are tried: the first is the main one, the rest are fallbacks.",
+      "description": "Mercado Libre listings in the order they are tried: the first is the main one. The rest are used when it fails, or when it charges delivery and another has a lower total.",
       "type": "array",
       "minItems": 1,
       "items": {

@@ -10,6 +10,7 @@ from difflib import SequenceMatcher
 from ..geocode import ROAD_TYPES
 from ..orders import KM, ListingProblem, OrderProblem, Stop, norm
 
+UNAVAILABLE = re.compile(r"Este producto no está disponible|Publicación pausada|Publicación finalizada")  # the last two not exercised
 AMOUNT = r"\$\s*([\d.]+(?:,\d+)?)"
 
 
@@ -279,10 +280,11 @@ def deliver_to(page, recipient):
                     break
                 page.wait_for_timeout(250)
             # on a slow connection the region and commune fill seconds after the street; «Guardar» before that is
-            # refused with «Debes seleccionar una opción» (observed 2026-12-07)
-            unset = page.get_by_text("Selecciona una región")
+            # refused with «Debes seleccionar una opción» (observed 2026-12-07). An edited address keeps the previous
+            # recipient's commune until then, and would be saved with it (observed 2026-12-21)
+            commune_box = page.get_by_role("combobox", name="Comuna")
             for _ in range(60):
-                if not unset.count() or not unset.first.is_visible():
+                if commune_option(commune_box.all_inner_texts(), city):
                     break
                 page.wait_for_timeout(250)
             place = without_symbols(chosen)
@@ -454,9 +456,11 @@ def prepare(page, listing, units, recipient=None, ours=frozenset()):
     page.goto(listing["url"], wait_until="domcontentloaded")
     wait_for_human(page)
     buy = page.get_by_role("button", name="Comprar ahora").first
-    try:
-        buy.wait_for()
+    try:  # an unavailable listing says so and has no button: go to the next one at once (observed 2026-12-21)
+        buy.or_(page.get_by_text(UNAVAILABLE)).first.wait_for()
     except Exception:
+        raise ListingProblem("not_buyable")
+    if not buy.is_visible():
         raise ListingProblem("not_buyable")
     # shown but greyed out when the seller does not ship to the account's location (observed 2026-12-15)
     if buy.is_disabled():

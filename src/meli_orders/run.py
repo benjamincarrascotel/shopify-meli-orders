@@ -1,6 +1,7 @@
 """One purchase run for a store: approvals, the balance, and the order of steps
 that keeps Shopify truthful. There is no price or shipping cap: the cost is what the listing and the
-delivery cost that day, shown to the user on the first purchase.
+delivery cost that day, shown to the user on the first purchase. When the first listing that works charges
+delivery, the listings are compared and the lowest total is bought.
 
 Integrity rules, in the order the code enforces them:
 1. An order is fulfilled (and the customer emailed) only after Mercado Libre's confirmation page.
@@ -15,7 +16,7 @@ from . import browser, config, geocode, ledger, shopify
 from .meli import checkout, session
 from .meli.site import site as site_of
 from .messages import t
-from .orders import ListingProblem, Stop, TAG_CHECK, TAG_MANUAL, TAG_PURCHASED, estimate, plan, recipient
+from .orders import ListingProblem, OrderProblem, Stop, TAG_CHECK, TAG_MANUAL, TAG_PURCHASED, estimate, plan, recipient
 
 EXIT_OK, EXIT_ERROR, EXIT_MANUAL, EXIT_APPROVAL, EXIT_LIMIT = 0, 1, 10, 20, 30
 STOPS_RUN = {"needs_approval", "stopped", "unconfirmed", "dry_run"}
@@ -110,6 +111,44 @@ def _stopped(order, code, **details):
     return {"order": order["name"], "result": "stopped", "reason": code, "text": t(f"reason.{code}", **details), **details}
 
 
+def _best_listing(page, listings, units, who, ours):
+    """(listing, review, compared), with the page left on that listing's review screen.
+
+    The first listing that works is taken when it delivers free. When it charges delivery to this address, every
+    listing is measured and the lowest total wins; on a tie, the earlier one in the list.
+    """
+    options, problem, on_screen = [], None, None
+    for listing in listings:
+        on_screen = None
+        try:
+            review = checkout.prepare(page, listing, units, who, ours)
+        except ListingProblem as error:  # the next listing may still work
+            problem = error
+            continue
+        except Exception as error:
+            # with an option in hand, a screen that fails on another listing only drops that one; any other
+            # Stop (a captcha, a purchase that may be this very order) still ends the order
+            if not options or isinstance(error, Stop) and not isinstance(error, OrderProblem):
+                raise
+            continue
+        options.append((listing, review))
+        on_screen = listing
+        if len(options) == 1 and review.shipping == 0:
+            break
+    options.sort(key=lambda option: option[1].total)
+    compared = [{"seller": o["seller"], "listing": o["url"], "shipping": r.shipping, "total": r.total, "delivery": r.delivery}
+                for o, r in options]
+    for listing, review in options:
+        if listing is on_screen:
+            return listing, review, compared
+        on_screen = None
+        try:  # the browser has moved on to other listings: open the chosen one again
+            return listing, checkout.prepare(page, listing, units, who, ours), compared
+        except ListingProblem as error:
+            problem = error
+    raise problem
+
+
 def _prepare(page, store, site, order, decided, later, files, dry_run, approve, by_hand=False):
     """Reach the review screen and decide: stop, ask the user, or 'ready' to pay. Nothing is paid here."""
     slug = store["slug"]
@@ -123,20 +162,12 @@ def _prepare(page, store, site, order, decided, later, files, dry_run, approve, 
 
     # purchases this tool made for other orders: the only ones a «compra igual» warning may point at
     ours = {e["purchase_id"] for e in ledger.entries(slug) if e["result"] == "purchased" and e.get("purchase_id")}
-    review = problem = None
     try:
-        for listing in product["listings"]:
-            try:
-                review = checkout.prepare(page, listing, units, who, ours)
-                break
-            except ListingProblem as error:  # the next listing may still work
-                review, problem = None, error
+        listing, review, compared = _best_listing(page, product["listings"], units, who, ours)
     finally:  # the account reached its address limit: later runs edit an address from the start
         if who["address_limit"] and not store["meli"].get("address_limit"):
             store["meli"]["address_limit"] = True
             config.save_store(store)
-    if review is None:
-        raise problem
     payment = store["payment"]
     try:
         # chosen before the figures are shown: the user approves what the chosen method really costs
@@ -158,6 +189,8 @@ def _prepare(page, store, site, order, decided, later, files, dry_run, approve, 
         "balance": review.balance, "balance_after": None if review.balance is None else review.balance - review.total,
         "currency": store["limits"]["currency"], "payment": payment_label(payment),
     }
+    if len(compared) > 1:
+        facts["compared"] = compared
     _snapshot(page, files, "review", html=False)
     if dry_run:
         return {**facts, "result": "dry_run"}

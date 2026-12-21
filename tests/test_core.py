@@ -404,3 +404,26 @@ def test_status_sets_apart_products_bought_elsewhere(monkeypatch):
     cli.cmd_status(SimpleNamespace(store="shop"))
     names = [[[u["order"] for u in s[k]] for k in ("unconfigured", "bought_elsewhere")] for s in seen]
     assert names == [[["#1", "#2"], []], [["#2"], ["#1"]]]  # #2 is ours, recreated: still reported
+
+
+def test_an_unavailable_listing_is_left_without_waiting_for_the_buy_button():
+    import pytest
+    from meli_orders.meli.checkout import prepare
+    from meli_orders.orders import ListingProblem
+
+    class Page:
+        """A listing that shows only the unavailable notice; it stands for its own locators."""
+        url = "https://x/up/MLCU1"
+        first = property(lambda self: self)
+        def goto(self, url, **kw): pass
+        def get_by_role(self, *a, **kw): return self
+        def get_by_text(self, pattern):
+            assert pattern.search("Este producto no está disponible. Elige otra variante.")
+            return self
+        def or_(self, other): return self
+        def wait_for(self): pass  # the notice is there at once
+        def is_visible(self): return False
+
+    with pytest.raises(ListingProblem) as problem:
+        prepare(Page(), {"url": Page.url, "seller": "Seller"}, 1)
+    assert problem.value.code == "not_buyable"

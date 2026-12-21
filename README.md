@@ -182,7 +182,7 @@ Not tested yet:
 - **Windows and Linux.** The code is written for them and the automated tests pass there, but nobody has run
   a purchase on them. `doctor` marks the system with `!` as a reminder.
 - **Mercado Libre sites other than Chile.** The domains are configured; the address form was never exercised.
-- Fallback listings and the free-delivery choice: implemented and unit-tested, not yet met in a real purchase.
+- Comparing listings when delivery is charged, and the free-delivery choice: implemented and unit-tested, not yet met in a real purchase.
 - Three to six units in one purchase. More than six is not automated: the order is left for manual review.
 - Post-purchase tracking: none. The order is fulfilled without a tracking number.
 
