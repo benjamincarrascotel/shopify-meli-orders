@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-from ..geocode import ROAD_TYPES
+from ..geocode import ABBREVIATIONS, ROAD_TYPES
 from ..orders import KM, ListingProblem, OrderProblem, Stop, norm
 
 UNAVAILABLE = re.compile(r"Este producto no está disponible|Publicación pausada|Publicación finalizada")  # the last two not exercised
@@ -69,6 +69,29 @@ def untyped(text):
     return " ".join(w for w in norm(text).split() if w not in ROAD_TYPES)
 
 
+PARTICLES = {"de", "del", "la", "las", "los", "el", "y"}
+
+
+def same_street(one, other):
+    """Whether two «street number» texts name one street: the same number, and every word of each name in the
+    other, spelling slips aside. Road types and particles do not count. One more word is another street: a
+    commune can have «Avenida X» and «Avenida Costa X» kilometres apart (observed 2026-12-21)."""
+    def words(text):
+        found = [norm(ABBREVIATIONS.get(w, w)) for w in bare(text).split()]
+        return [w for w in found if w not in ROAD_TYPES | PARTICLES and not w.isdigit()]
+    def within(some, others):
+        return all(any(SequenceMatcher(None, w, o).ratio() >= 0.75 for o in others) for w in some)
+    a, b = words(one), words(other)
+    return (re.findall(r"\d+", one)[-1:] == re.findall(r"\d+", other)[-1:]
+            and ("".join(a) == "".join(b) or within(a, b) and within(b, a)))
+
+
+def line_starts(body, text):
+    """Whether a line of the page starts with the text, road types aside: found inside a line, «X 24» would
+    also be read in «Costa X 24»."""
+    return any(untyped(line).startswith(untyped(text)) for line in body.splitlines())
+
+
 def street_of(suggestion):
     """The street and number of an autocomplete entry. A street with an alias comes as «alias - name»:
     «Dona Ines - Doña Inés 275, Pudahuel, Santiago» (observed 2026-12-04)."""
@@ -102,7 +125,8 @@ def label_shows(text, place, commune=None):
         for parts in readings:
             if ((commune is None or len(parts) > 1 and untyped(parts[1]) == untyped(commune))
                     and re.findall(r"\d+", parts[0])[-1:] == re.findall(r"\d+", place)[-1:]
-                    and SequenceMatcher(None, bare(parts[0]), bare(place)).ratio() >= 0.8):
+                    and SequenceMatcher(None, bare(parts[0]), bare(place)).ratio() >= 0.8
+                    and same_street(parts[0], place)):
                 return True
     return False
 
@@ -120,9 +144,17 @@ def pick_suggestion(texts, street, city, numbered=True):
     digits = (lambda text: re.findall(r"\d+", text)[-1:]) if numbered else (lambda text: re.findall(r"\d+", text))
     in_city = [t for t in dict.fromkeys(texts)
                if "\n" not in t and "," in t and norm(commune_of(t)) == norm(city)
-               and digits(street_of(t)) == digits(street)]
-    scored = sorted(((SequenceMatcher(None, bare(street_of(t)), bare(street)).ratio(), -t.count(","), t) for t in in_city), reverse=True)
-    if not scored or scored[0][0] < 0.8:
+               and digits(street_of(t)) == digits(street) and same_street(street_of(t), street)]
+    def alike(text):
+        """The names compared whole, or without the road type when one of them has none: the list can offer
+        «Name 24» for «Avenida Name 24» (observed 2026-12-21)."""
+        a, b = bare(street_of(text)), bare(street)
+        if any(not ROAD_TYPES & set(x.split()) for x in (a, b)):
+            a, b = untyped(a), untyped(b)
+        return SequenceMatcher(None, a, b).ratio()
+    scored = sorted(((SequenceMatcher(None, bare(street_of(t)), bare(street)).ratio(), -t.count(","), t)
+                     for t in in_city if alike(t) >= 0.8), reverse=True)
+    if not scored:
         return None
     best = scored[0][2]
     rivals = [s for s in scored[1:] if bare(street_of(s[2])) != bare(street_of(best))]
@@ -172,7 +204,7 @@ def enter_manually(page, box, place, city, map_place):
     try:
         page.get_by_role("option").first.wait_for(state="hidden", timeout=2000)
     except Exception:
-        page.get_by_text("Nuevo domicilio", exact=True).first.click()
+        page.get_by_text(re.compile("^(Nuevo|Editar) domicilio$")).first.click()  # the second when an address is edited (observed 2026-12-21)
     return commune
 
 
@@ -227,7 +259,7 @@ def deliver_to(page, recipient):
     # a run stopped after saving the address leaves it in the account: reuse it instead of piling up copies.
     # It was saved without symbols, so «O'Higgins 450» on the order is «OHiggins 450» there.
     saved = page.get_by_role("radio", name=re.compile(
-        rf"{re.escape(without_symbols(street))}.*{re.escape(recipient['name'])}", re.I | re.S))
+        rf"(?<!\w ){re.escape(without_symbols(street))}\b.*{re.escape(recipient['name'])}", re.I | re.S))
     if saved.count():
         saved.first.check()
         page.get_by_text("Continuar", exact=True).click()
@@ -341,12 +373,12 @@ def deliver_to(page, recipient):
             split.wait_for(state="hidden")
         # without a number the label may add «S/N» between street and commune (observed 2026-11-29)
         # by hand, the label names the commune as the form's list does, which can be shorter than the order's
-        shown = [untyped(place), untyped(commune)] if km or sn else [untyped(f"{place}, {commune}")]
+        shown = place if km or sn else f"{place}, {commune}"
         for _ in range(20):  # the label under the map settles after the confirmation
             body = page.inner_text("body")
             # the label can show the street's full name, as on the order, when the map and the autocomplete use a
             # shorter one (observed 2026-12-20)
-            if all(s in untyped(body) for s in shown) or (not (km or sn) and any(label_shows(body, s, commune) for s in (place, recipient["written"]))):
+            if (line_starts(body, shown) and untyped(commune) in untyped(body)) or (not (km or sn) and any(label_shows(body, s, commune) for s in (place, recipient["written"]))):
                 break
             page.wait_for_timeout(250)
         else:
@@ -380,12 +412,22 @@ def deliver_to(page, recipient):
     page.get_by_text("Finaliza tu compra").first.wait_for()
     for _ in range(20):
         body = page.inner_text("body")
-        if untyped(place) in untyped(body) or re.search(r"\d", place) and any(label_shows(body, s) for s in (place, recipient["written"])):
+        if line_starts(body, place) or re.search(r"\d", place) and any(label_shows(body, s) for s in (place, recipient["written"])):
             break
         page.wait_for_timeout(250)
     else:
         raise OrderProblem("review_shows_other_address")
+    # whatever way the address was chosen, the last word is the customer's own street; a road by its kilometre
+    # or without number has its own checks above
+    if not (recipient.get("km") or recipient.get("no_number")) and not any(same_street(place, s) for s in (street, recipient["written"])):
+        raise OrderProblem("review_shows_other_address")
     return place
+
+
+def still_delivers_to(page, place):
+    """Whether the payment screen shows the checked address: read again just before paying."""
+    body = page.inner_text("body")
+    return line_starts(body, place) or bool(re.search(r"\d", place)) and label_shows(body, place)
 
 
 def prefer_free_delivery(page):

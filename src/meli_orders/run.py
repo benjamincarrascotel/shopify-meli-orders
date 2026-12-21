@@ -135,17 +135,22 @@ def _best_listing(page, listings, units, who, ours):
         on_screen = listing
         if len(options) == 1 and review.shipping == 0:
             break
+    place = options[0][1].place if options else None
     options.sort(key=lambda option: option[1].total)
     compared = [{"seller": o["seller"], "listing": o["url"], "shipping": r.shipping, "total": r.total, "delivery": r.delivery}
                 for o, r in options]
     for listing, review in options:
-        if listing is on_screen:
-            return listing, review, compared
-        on_screen = None
-        try:  # the browser has moved on to other listings: open the chosen one again
-            return listing, checkout.prepare(page, listing, units, who, ours), compared
-        except ListingProblem as error:
-            problem = error
+        if listing is not on_screen:
+            on_screen = None
+            try:  # the browser has moved on to other listings: open the chosen one again
+                review = checkout.prepare(page, listing, units, who, ours)
+            except ListingProblem as error:
+                problem = error
+                continue
+        # the address is chosen again at each listing: it must be the one of the first pass
+        if not checkout.same_street(review.place, place):
+            raise OrderProblem("address_changed", first=place, second=review.place)
+        return listing, review, compared
     raise problem
 
 
@@ -209,7 +214,10 @@ def _pay(page, store, site, order, decided, facts, files):
     slug, domain = store["slug"], store["shopify"]["domain"]
     product, units, name = decided["product"], decided["units"], order["name"]
     facts = {k: v for k, v in facts.items() if k != "result"}
-    review = checkout.read_review(page, units, facts.pop("place"))  # the method was chosen in _prepare
+    place = facts.pop("place")
+    review = checkout.read_review(page, units, place)  # the method was chosen in _prepare
+    if not checkout.still_delivers_to(page, place):
+        return _manual(store, order, OrderProblem("review_shows_other_address"), dry_run=False)
     if store["payment"]["method"] == "account_money" and (review.balance is None or review.balance < review.total):
         return _stopped(order, "insufficient_balance", balance=review.balance or 0, needed=review.total)
     facts |= {"items": review.total - (review.shipping or 0), "shipping": review.shipping or 0,

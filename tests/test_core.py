@@ -176,6 +176,18 @@ def test_suggestion_tolerates_symbols_and_spelling_but_not_another_number():
     assert pick_suggestion(["Pasaje Uno 12, Ñuñoa"], "Los Aromos 12", "Ñuñoa") is None
 
 
+def test_a_street_with_one_more_word_is_another_street():
+    from meli_orders.meli.checkout import line_starts, same_street
+    other = "Avenida Costa Ejemplo 24, Las Rocas"
+    assert pick_suggestion([other], "Avenida Ejemplo 24", "Las Rocas") is None
+    assert pick_suggestion([other, "Avenida Ejemplo 24, Las Rocas"], "Avenida Ejemplo 24", "Las Rocas") == "Avenida Ejemplo 24, Las Rocas"
+    assert pick_suggestion([other, "Ejemplo 24, Provincia, Las Rocas"], "Avenida Ejemplo 24", "Las Rocas") == "Ejemplo 24, Provincia, Las Rocas"
+    assert pick_suggestion(["Avenida Ejemplo 24, Las Rocas"], "Avenida Costa Ejemplo 24", "Las Rocas") is None
+    assert not label_shows(other, "Avenida Ejemplo 24", "Las Rocas") and not line_starts(other, "Ejemplo 24, Las Rocas")
+    assert line_starts("Finaliza\nAvenida Ejemplo 24, Las Rocas, Región", "Ejemplo 24, Las Rocas")
+    assert same_street("Gral. Prueba 24", "Avenida General Prueba 24") and not same_street("Ejemplo 24", "Ejemplo 25")
+
+
 def test_config_round_trip_and_validation(home):
     assert config.stores() == ["demo"]
     saved = config.product("demo", "scratcher")

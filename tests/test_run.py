@@ -1,5 +1,6 @@
 """The purchase run against fakes: what gets written to Shopify, and in which order."""
 from contextlib import contextmanager
+from dataclasses import replace
 
 import pytest
 
@@ -41,7 +42,8 @@ def world(home, monkeypatch):
         if error and (not isinstance(error, dict) or listing["seller"] in error):
             raise error[listing["seller"]] if isinstance(error, dict) else error
         state["on_screen"] = listing["seller"]
-        return shown()
+        again = calls.count(("prepare", listing["seller"])) > 1
+        return replace(shown(), place=state["reopened_place"]) if again and "reopened_place" in state else shown()
 
     monkeypatch.setattr(browser, "session", fake_session)
     monkeypatch.setattr(geocode, "lookup", lambda *a: None)  # offline
@@ -56,6 +58,7 @@ def world(home, monkeypatch):
 
     monkeypatch.setattr(checkout, "select_payment", select_payment)
     monkeypatch.setattr(checkout, "read_review", lambda *a: shown())
+    monkeypatch.setattr(checkout, "still_delivers_to", lambda page, place: state.get("same_address", True))
     monkeypatch.setattr(checkout, "pay", lambda page: calls.append(("pay",)))
     monkeypatch.setattr(checkout, "confirmed", lambda page, minutes: state["confirmed"])
     monkeypatch.setattr(checkout, "latest_purchase_id", lambda *a: "555")
@@ -154,6 +157,20 @@ def test_the_cheapest_listing_is_opened_again_before_paying(world):
     result = run_module.run("demo", dry_run=True)[0]
     assert result["seller"] == "Main Seller" == world["on_screen"]
     assert sellers_opened(world) == ["Main Seller", "Backup Seller", "Main Seller"]
+
+
+def test_an_address_that_changes_on_the_way_back_is_never_paid(world):
+    offers(world, main=(20000, 3000), backup=(25000, 0))
+    world["reopened_place"] = "Costa Los Aromos 1234"
+    result = run_module.run("demo")[0]
+    assert result["reason"] == "address_changed" and ("pay",) not in world["calls"]
+
+
+def test_the_address_is_checked_again_just_before_paying(world):
+    world["same_address"] = False
+    result = run_module.run("demo")[0]
+    assert result["reason"] == "review_shows_other_address"
+    assert ("pay",) not in world["calls"] and ("tag+", TAG_CHECK) not in world["calls"]
 
 
 def test_comparing_survives_a_broken_listing_but_not_a_possible_duplicate(world):
