@@ -33,7 +33,8 @@ NO_NUMBER = re.compile(r"\s*\b(?:sin\s+n[uú]mero|s/n)(?!\w)\.?\s*", re.I)
 
 def norm(text):
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    return " ".join(plain.lower().split())
+    # a hyphen is a space: a hyphenated commune and the same name with a space are one commune
+    return " ".join(plain.lower().replace("-", " ").split())
 
 
 def numeric_id(gid):

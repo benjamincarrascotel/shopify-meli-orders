@@ -377,6 +377,9 @@ def test_the_commune_list_can_use_a_shorter_name():
     assert commune_option(communes, "Chepica") == "Chépica"
     assert commune_option(communes, "Villa Norte de los Ríos") == "Villa Norte"
     assert commune_option(communes, "Villa") is None
+    assert commune_option(["Villa Norte", "Chépica"], "Villa-Norte") == "Villa Norte"
+    assert commune_option(["Villa", "Chépica"], "Villa-Norte") == "Villa"
+    assert pick_suggestion(["Avenida Las Acacias 450, Villa Norte"], "Avenida Las Acacias 450", "Villa-Norte")
 
 
 def test_label_shows_the_same_place_with_a_particle():

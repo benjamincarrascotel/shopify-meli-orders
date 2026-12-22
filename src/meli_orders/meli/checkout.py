@@ -316,7 +316,10 @@ def deliver_to(page, recipient):
             # recipient's commune until then, and would be saved with it (observed 2026-12-21)
             commune_box = page.get_by_role("combobox", name="Comuna")
             for _ in range(60):
-                if commune_option(commune_box.all_inner_texts(), city):
+                if listed := commune_option(commune_box.all_inner_texts(), city):
+                    # the map's label names the commune as the form's list does, which can be shorter than the
+                    # order's: one word for a hyphenated two-word commune (observed 2026-12-22)
+                    commune = listed
                     break
                 page.wait_for_timeout(250)
             place = without_symbols(chosen)
