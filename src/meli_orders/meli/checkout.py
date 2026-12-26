@@ -353,7 +353,11 @@ def deliver_to(page, recipient):
         # a slow connection took more than the default 20 s to open the map after «Guardar» (observed 2026-12-07)
         review.or_(refused).first.wait_for(timeout=60000)
         if not review.is_visible():
-            raise OrderProblem("address_form_refused", message=" ".join(refused.all_inner_texts()))
+            message = " ".join(refused.all_inner_texts())
+            # the seller does not ship to this address; another listing may (observed 2026-12-26)
+            if "zona de entrega" in message:
+                raise ListingProblem("outside_delivery_zone")
+            raise OrderProblem("address_form_refused", message=message)
         # an edited street opens «Verifica que los datos de tu dirección sean correctos» over the map, with
         # street and number split (observed 2026-11-21)
         split = page.locator("form.csn-container")

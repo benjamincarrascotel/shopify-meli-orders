@@ -26,6 +26,7 @@
   "reason.incomplete_address": "La dirección de envío no tiene nombre o ciudad.",
   "reason.address_not_found": "Mercado Libre no reconoce «{street}» en {city}.",
   "reason.map_shows_other_address": "El mapa de Mercado Libre muestra otra dirección que la del pedido.",
+  "reason.outside_delivery_zone": "La publicación no despacha a esta dirección (fuera de la zona de entrega).",
   "reason.address_form_refused": "El formulario de direcciones de Mercado Libre rechazó la dirección: {message}",
   "reason.address_changed": "La dirección cambió entre dos pasadas por el pago: «{first}» y después «{second}».",
   "reason.review_shows_other_address": "La pantalla de pago no muestra la dirección del cliente.",

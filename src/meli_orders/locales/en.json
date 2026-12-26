@@ -26,6 +26,7 @@
   "reason.incomplete_address": "The shipping address has no name or no city.",
   "reason.address_not_found": "Mercado Libre does not recognise «{street}» in {city}.",
   "reason.map_shows_other_address": "Mercado Libre's map shows a different address from the order's.",
+  "reason.outside_delivery_zone": "The listing does not ship to this address (outside its delivery zone).",
   "reason.address_form_refused": "Mercado Libre's address form refused the address: {message}",
   "reason.address_changed": "The address changed between two passes of the checkout: «{first}» and then «{second}».",
   "reason.review_shows_other_address": "The payment screen does not show the customer's address.",
